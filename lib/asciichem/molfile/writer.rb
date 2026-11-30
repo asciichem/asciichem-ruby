@@ -48,6 +48,14 @@ module AsciiChem
           coordinates(atoms[index], index, atoms)
         end
         lay_out_ez(edges, coords)
+        # A non-finite coordinate is corrupt output by any standard
+        # (the oracle declines it and engines disagree about it); the
+        # writer refuses rather than emitting it.
+        coords.each_with_index do |(x, y), index|
+          unless x.finite? && y.finite?
+            raise ParseError, "atom #{index + 1} laid out to non-finite coordinates"
+          end
+        end
         atoms.each_with_index do |atom, index|
           x, y = coords[index]
           lines << format("%10.4f%10.4f%10.4f %-3s 0  0%3d%3d  0  0  0  0  0  0  0  0  0",
@@ -113,6 +121,12 @@ module AsciiChem
           px, py = coords[p_index]
           dx, dy = bx - ax, by - ay
           length = Math.sqrt(dx * dx + dy * dy)
+          # A degenerate axis (both endpoints at the origin — the
+          # no-layout emission) carries no side to place against:
+          # dividing by the zero length would write NaN coordinates
+          # into the atom lines. Leave the substituent at its
+          # coordinate-free position.
+          next if length.zero?
           nx, ny = -dy / length, dx / length
           side = (edge.direction == :up ? 1 : -1) * (u_index > a_index ? 1 : -1)
           coords[u_index] = [px + nx * length * side, py + ny * length * side]

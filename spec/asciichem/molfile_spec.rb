@@ -297,5 +297,20 @@ RSpec.describe 'Structure::Graph.build! (structure writers)' do
     it "leaves models without directional bonds untouched" do
       expect(written("CCO")).to include(" 1  2  1  0")
     end
+
+    it "emits finite coordinates when the no-layout E/Z axis is degenerate" do
+      # The axis atoms both sit at the origin under layout: false —
+      # the perpendicular placement must not divide by the zero
+      # length and write NaN fields (the oracle declines NaN
+      # geometry while engines disagree about it — #233).
+      molfile = AsciiChem::Molfile.write(
+        AsciiChem.parse_smiles("C/C=C/C").nodes.first, layout: false
+      )
+      coordinates = molfile.lines[4, 4].flat_map do |line|
+        [line[0, 10].to_f, line[10, 10].to_f]
+      end
+      expect(coordinates).to all(satisfy(&:finite?))
+      expect(molfile).not_to include("NaN")
+    end
   end
 end
