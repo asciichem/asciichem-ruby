@@ -8,14 +8,20 @@ module AsciiChem
     # Structure::Graph, so positions map by index). Charges and
     # isotopes are emitted as `M  CHG` / `M  ISO` property lines.
     #
-    # Tetrahedral chirality crosses as a WEDGE on the stereocentre's
-    # first bond (TH1 → up, TH2 → down), oriented centre → neighbour:
-    # the oracle ignores the V2000 atom-parity field for 2D input
-    # (verified against inchi-1 1.07.5 — enantiomers only separate
-    # through the wedge), so the parity field alone never carries
-    # stereo. Directional bonds (`/`, `\`, E/Z) have no V2000 field:
-    # the model's Bond#direction is documented as a molfile loss
-    # rather than silently invented from geometry.
+    # Tetrahedral chirality crosses through the stereo construction:
+    # each marked centre's heavy ligands sit in a trigonal triangle
+    # (90°/210°/330° in bond order) on a string-order axis, and a
+    # wedge/dash on the first bond to a later atom realizes the hand
+    # (TH1 → up, TH2 → down) — the chemomer synthesis's oracle-anchored
+    # convention (chemomer#159: the flat first-bond rule on an
+    # arbitrary layout mis-hands the molecule — the drawn bytes read
+    # the enantiomer). A ligand another centre's triangle placed — or
+    # a marked centre itself (ring-adjacent centres bond each other) —
+    # is never moved; such a centre's wedge code XOR-compensates the
+    # geometry deviation so the mark still realizes. Directional bonds
+    # (`/`, `\`, E/Z) have no V2000 field: the model's Bond#direction
+    # is documented as a molfile loss rather than silently invented
+    # from geometry.
     class Writer
       BOND_TYPES = {
         single: 1, double: 2, triple: 3, aromatic: 4,
@@ -37,6 +43,7 @@ module AsciiChem
         materialize_aromatic_hydrogens
         atoms = @atoms
         edges = @edges
+        synthesize_stereo(atoms, edges) if @layout
 
         lines = []
         lines << @name.to_s
@@ -47,8 +54,7 @@ module AsciiChem
         coords = atoms.each_index.map do |index|
           coordinates(atoms[index], index, atoms)
         end
-        lay_out_ez(edges, coords)
-        # A non-finite coordinate is corrupt output by any standard
+        lay_out_ez(edges, coords)        # A non-finite coordinate is corrupt output by any standard
         # (the oracle declines it and engines disagree about it); the
         # writer refuses rather than emitting it.
         coords.each_with_index do |(x, y), index|
@@ -149,10 +155,11 @@ module AsciiChem
         touches.call(single.from, single.to) || touches.call(single.to, single.from)
       end
 
-      # One wedge per chiral atom, on its first bond, oriented
-      # centre → neighbour: TH1 rises (stereo 1), TH2 falls (6).
-      # Returns { edge.object_id => [from, to, stereo] }.
-      def wedge_bonds(atoms, edges)
+      # The no-layout emission's wedge rule: one per chiral atom on
+      # its first bond, TH1 up / TH2 down — the degenerate-coordinate
+      # semantics the coordinate-free fixtures record (no stereo
+      # derives from zeros).
+      def flat_wedge_bonds(atoms, edges)
         wedges = {}
         atoms.each_with_index do |atom, index|
           next unless CHIRALITY_PARITY.key?(atom.chirality)
@@ -169,6 +176,104 @@ module AsciiChem
             end
         end
         wedges
+      end
+
+      # One wedge per chiral atom through the stereo construction: the
+      # wedge rides the centre's first bond to a LATER atom, oriented
+      # centre → neighbour (the perception reads the code's first atom
+      # as the centre), TH1 up / TH2 down — flipped when the drawn
+      # triangle deviates from the canonical one (a reserved ligand
+      # sits where another centre put it). Returns
+      # { edge.object_id => [from, to, stereo] }.
+      def wedge_bonds(atoms, edges)
+        return flat_wedge_bonds(atoms, edges) if @synthesis_positions.nil?
+
+        wedges = {}
+        centers = atoms.each_index.select do |index|
+          CHIRALITY_PARITY.key?(atoms[index].chirality)
+        end
+        centers.each do |index|
+          bonds = edges.each_with_index.filter_map do |edge, edge_index|
+            if edge.from == index
+              [edge_index, edge.to]
+            elsif edge.to == index
+              [edge_index, edge.from]
+            end
+          end
+          wedge = bonds.find { |_, neighbor| neighbor > index }
+          next unless wedge
+
+          wedge_index, = wedge
+          neighbors = bonds.map { |_, neighbor| neighbor }
+          # The wedge bond reads center-first (the perception reads the
+          # code's first atom as the centre) — before the parity
+          # evaluations, which assume it.
+          kind = edges[wedge_index].kind
+          edges[wedge_index] =
+            if edges[wedge_index].from == index
+              Structure::Graph::Edge.new(from: index, to: edges[wedge_index].to, kind: kind)
+            else
+              Structure::Graph::Edge.new(from: index, to: edges[wedge_index].from, kind: kind)
+            end
+          canonical = atom_parity(canonical_triangle(index, neighbors), edges, wedge_index,
+                                  neighbors, 1)
+          actual = atom_parity(@synthesis_positions, edges, wedge_index, neighbors, 1)
+          fitted = atoms[index].chirality == 'TH1' ? 1 : 6
+          stereo = if canonical.nil? || actual.nil? || canonical == actual
+                     fitted
+                   else
+                     fitted == 1 ? 6 : 1
+                   end
+          wedges[edges[wedge_index].object_id] = [index, edges[wedge_index].to, stereo]
+        end
+        wedges
+      end
+
+      # The canonical triangle's positions: every ligand at its angle
+      # slot around the centre (the construction's no-reservation
+      # geometry — the deviation's reference).
+      def canonical_triangle(center, neighbors)
+        scale = 60.0
+        angles = [90.0, 210.0, 330.0].map { |a| a * Math::PI / 180.0 }
+        cx = @synthesis_positions[center].first
+        positions = @synthesis_positions.dup
+        neighbors.take(3).each_with_index do |neighbor, slot|
+          radians = angles[slot]
+          positions[neighbor] = [cx + scale * Math.cos(radians), scale * Math.sin(radians)]
+        end
+        positions
+      end
+
+      # The 3D parity lift (the chemomer canonical/stereo atom_parity):
+      # the heavy ligands lift to normalized 3D — the wedge bond's
+      # target carries z = ± its drawn length — the implicit hydrogen
+      # closes the tetrahedron at −(sum), and the bit is the triple
+      # product's sign (negative = odd), inverted once because the H
+      # was appended last. nil for degenerate geometry.
+      def atom_parity(positions, edges, wedge_index, ligands, code)
+        wedge = edges[wedge_index]
+        cx, cy = positions[wedge.from]
+        sign = code == 1 ? -1.0 : 1.0
+        coord = ligands.take(3).map do |atom|
+          x, y = positions[atom]
+          dx, dy = x - cx, y - cy
+          len = Math.sqrt(dx * dx + dy * dy)
+          return nil if len < 1e-9
+
+          z = atom == wedge.to ? sign * len : 0.0
+          [dx / len, dy / len, z / len]
+        end
+        hydrogen = [0, 1, 2].map { |axis| -coord.sum { |v| v[axis] } }
+        v1 = (0..2).map { |axis| coord[1][axis] - coord[0][axis] }
+        v2 = (0..2).map { |axis| coord[2][axis] - coord[0][axis] }
+        v3 = (0..2).map { |axis| hydrogen[axis] - coord[0][axis] }
+        cross = [v1[1] * v2[2] - v1[2] * v2[1],
+                 v1[2] * v2[0] - v1[0] * v2[2],
+                 v1[0] * v2[1] - v1[1] * v2[0]]
+        triple = cross.each_index.sum { |axis| cross[axis] * v3[axis] }
+        return nil if triple.abs < 1e-12
+
+        (triple < 0.0 ? 1 : 0) ^ 1
       end
 
       # MDL H-count code: 0 default, 1 H0, 2 H1, 3 H2, ... — so a
@@ -225,11 +330,45 @@ module AsciiChem
           return [x + 0.75, y + 0.75 * carrier[1]]
         end
 
+        return @synthesis_positions[index] if @synthesis_positions
+
         return [0.0, 0.0] unless @layout
 
         @layout_positions ||= AsciiChem::Layout.layout(@molecule).atoms
         placed = @layout_positions[index]
         placed ? [placed.x, placed.y] : [0.0, 0.0]
+      end
+
+      # The stereo construction's positions when any atom carries
+      # chirality: the string-order axis (the chemomer synthesis's
+      # base), the marked centres' ligand triangles layered on. nil
+      # when the molecule is achiral — the elkrb layout stands.
+      def synthesize_stereo(atoms, edges)
+        centers = atoms.each_index.select do |index|
+          CHIRALITY_PARITY.key?(atoms[index].chirality)
+        end
+        return if centers.empty?
+
+        scale = 60.0
+        positions = atoms.each_index.map { |index| [index * scale, 0.0] }
+        angles = [90.0, 210.0, 330.0].map { |a| a * Math::PI / 180.0 }
+        placed = {}
+        centers.each do |center|
+          neighbors = edges.filter_map do |edge|
+            edge.from == center ? edge.to : (edge.to == center ? edge.from : nil)
+          end
+          next if neighbors.length < 2
+
+          neighbors.take(3).each_with_index do |neighbor, slot|
+            next if centers.include?(neighbor) || placed.key?(neighbor)
+
+            radians = angles[slot]
+            positions[neighbor] = [positions[center].first + scale * Math.cos(radians),
+                                   scale * Math.sin(radians)]
+            placed[neighbor] = true
+          end
+        end
+        @synthesis_positions = positions
       end
 
       def charge_pairs(atoms)
