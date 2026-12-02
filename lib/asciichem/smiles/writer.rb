@@ -168,13 +168,15 @@ module AsciiChem
 
       # TH1 -> TH2 flip when the written order is an odd permutation
       # of the model's reference order (implicit hydrogens sort first
-      # on both sides).
+      # on both sides). The reference order is the chirality marks'
+      # own: Atom#ligand_order (the SMILES semantic order) when the
+      # parser recorded it, the model's creation order otherwise.
       def chirality_token(index)
         chirality = @atoms[index].chirality
         return '' unless chirality
 
         reference = ([:h] if @atoms[index].hydrogens) || []
-        reference += @model_neighbours[index]
+        reference += @atoms[index].ligand_order || @model_neighbours[index]
         written = ([:h] if @atoms[index].hydrogens) || []
         written += @written_order[index]
         inversions = 0

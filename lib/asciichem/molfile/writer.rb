@@ -218,15 +218,50 @@ module AsciiChem
           canonical = atom_parity(canonical_triangle(index, neighbors), edges, wedge_index,
                                   neighbors, 1)
           actual = atom_parity(@synthesis_positions, edges, wedge_index, neighbors, 1)
+          deviates = !(canonical.nil? || actual.nil? || canonical == actual)
+          # The marks are defined over the SMILES semantic ligand
+          # order (Atom#ligand_order, set by the SMILES parser at
+          # marked centres); the recipe's slots and the perception's
+          # composition run in bond order. The reordering's parity
+          # flips the hand the mark asks for exactly when a ring bond
+          # closed late — fold it into the code with the geometric
+          # deviation (the chemomer#159 ring-closure class).
+          order_delta = order_delta_for(atoms[index], neighbors)
+          flip = deviates ^ (order_delta == 1)
           fitted = atoms[index].chirality == 'TH1' ? 1 : 6
-          stereo = if canonical.nil? || actual.nil? || canonical == actual
-                     fitted
+          stereo = if flip && fitted == 1
+                     6
+                   elsif flip
+                     1
                    else
-                     fitted == 1 ? 6 : 1
+                     fitted
                    end
           wedges[edges[wedge_index].object_id] = [index, edges[wedge_index].to, stereo]
         end
         wedges
+      end
+
+      # The permutation parity between the centre's semantic ligand
+      # order (Atom#ligand_order) and the bond order the construction
+      # realizes; 0 when the model carries no semantic order (every
+      # non-SMILES path — the identity convention) or the two orders
+      # agree.
+      def order_delta_for(atom, neighbors)
+        semantic = atom.ligand_order
+        return 0 unless semantic
+
+        positions = neighbors.filter_map do |ligand|
+          semantic.index(ligand)
+        end
+        return 0 if positions.length != neighbors.length || positions.uniq.length != neighbors.length
+
+        inversions = 0
+        positions.each_with_index do |value, i|
+          positions[(i + 1)..].each do |later|
+            inversions += 1 if value > later
+          end
+        end
+        inversions % 2
       end
 
       # The canonical triangle's positions: every ligand at its angle

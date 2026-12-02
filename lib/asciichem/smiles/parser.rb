@@ -41,8 +41,21 @@ module AsciiChem
         @pending_kind = nil
         @pending_direction = nil
         @pending_shape = nil
+        @ligand_orders = {}
+        @pending_ring_slots = {}
 
         chain
+
+        # The chirality marks are defined over the SMILES semantic
+        # ligand order (previous atom, ring digits in order, branches
+        # in order, continuation); the model's bond list cannot carry
+        # a per-centre order, so marked centres carry it explicitly
+        # (Atom#ligand_order) and the stereo writers fold the
+        # reordering parity against the bond order from it.
+        @atoms.each_with_index do |atom, index|
+          order = @ligand_orders[index]
+          atom.ligand_order = order if atom.chirality && order
+        end
 
         unless @open_rings.empty?
           raise ParseError,
@@ -130,8 +143,18 @@ module AsciiChem
                   "bonded ring closures (#{kind}) are not representable in the model's ring-closure form"
           end
           add_edge(opener, @parent, kind, ring: true)
+          # The closing digit sits in its own token (append); the
+          # opening digit sat in the opener's — insert the partner at
+          # the recorded slot.
+          (@ligand_orders[@parent] ||= []) << opener
+          if (opener_slot = @pending_ring_slots.delete(digit))
+            order = (@ligand_orders[opener_slot[0]] ||= [])
+            order.insert(opener_slot[1], @parent)
+          end
         else
           @open_rings[digit] = @parent
+          slot = (@ligand_orders[@parent] ||= []).length
+          @pending_ring_slots[digit] = [@parent, slot]
         end
       end
 
@@ -143,6 +166,8 @@ module AsciiChem
         if @parent
           add_edge(@parent, index, @pending_kind, shape: @pending_shape || :chain)
           @edge_directions[[@parent, index].minmax] = @pending_direction if @pending_direction
+          (@ligand_orders[index] ||= []) << @parent
+          (@ligand_orders[@parent] ||= []) << index
         end
         @parent = index
         @pending_kind = nil

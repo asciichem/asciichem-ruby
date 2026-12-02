@@ -37,7 +37,8 @@ module AsciiChem
                     :ring_closures, :aromatic, :hydrogens,
                     :x2, :y2, :z2, :atom_parity, :chirality,
                     :spin_multiplicity, :atom_title,
-                    :x_fract, :y_fract, :z_fract
+                    :x_fract, :y_fract, :z_fract,
+                    :ligand_order
 
       # Cartesian point (2D if only x2/y2 set, 3D if z2 also set).
       # Returns nil if no cartesian coordinates are present.
@@ -63,7 +64,8 @@ module AsciiChem
                      x2: nil, y2: nil, z2: nil, atom_parity: nil,
                      chirality: nil,
                      spin_multiplicity: nil, atom_title: nil,
-                     x_fract: nil, y_fract: nil, z_fract: nil)
+                     x_fract: nil, y_fract: nil, z_fract: nil,
+                     ligand_order: nil)
         @element = element
         @isotope = isotope
         @atomic_number = atomic_number
@@ -86,6 +88,14 @@ module AsciiChem
         @x_fract = x_fract
         @y_fract = y_fract
         @z_fract = z_fract
+        # The atom's heavy ligands in the chirality marks' REFERENCE
+        # order - the SMILES semantic order (previous atom, ring
+        # digits in order, branches in order, continuation). Set by
+        # the SMILES parser at marked centres only; every other path
+        # leaves it nil (the identity convention: the chirality speaks
+        # the model's own creation order). The stereo writers fold the
+        # reordering parity against the bond order from it.
+        @ligand_order = ligand_order
       end
 
       def value_attributes
