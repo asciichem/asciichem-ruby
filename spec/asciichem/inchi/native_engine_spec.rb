@@ -30,6 +30,13 @@ RSpec.describe AsciiChem::Inchi::NativeEngine do
       expect(identity.inchikey).to eq('QTBSBXVTEAMEQO-UHFFFAOYSA-N')
     end
 
+    it 'reads a written molfile: the molfile leg of the pipe' do
+      identity = engine.identity_of_molfile(AsciiChem::Molfile.write(molecule))
+      expect(identity.inchi)
+        .to eq('InChI=1S/C2H4O2/c1-2(3)4/h1H3,(H,3,4)')
+      expect(identity.inchikey).to eq('QTBSBXVTEAMEQO-UHFFFAOYSA-N')
+    end
+
     it 'raises the engine error on a rejected molfile, not a null crash' do
       # An empty element writes an empty molfile element field; the
       # engine's reader rejects it and answers a null POINTER (truthy

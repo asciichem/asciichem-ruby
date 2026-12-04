@@ -7,10 +7,17 @@ module AsciiChem
     # contract. Registering an engine is how a user opts in to local
     # identity derivation — the core gem stays dependency-free.
     class Engine
-      # The single engine obligation: return the Identity of a
-      # Model::Molecule.
+      # The engine's two obligations: the Identity of a Model::Molecule,
+      # and — the molfile leg of the pipe — the Identity of a WRITTEN
+      # molfile (the reading the conformance truth gate asserts: a
+      # writer's stereo hand lives or dies on what the engine reads
+      # back, never on the bytes alone).
       def identity(_molecule)
         raise NotImplementedError, "#{self.class} must implement #identity"
+      end
+
+      def identity_of_molfile(_molfile)
+        raise NotImplementedError, "#{self.class} must implement #identity_of_molfile"
       end
 
       # Standard InChI string of the molecule (TODO.v2 10 interface).

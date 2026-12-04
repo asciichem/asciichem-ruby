@@ -29,6 +29,31 @@ RSpec.describe AsciiChem::Inchi do
       expect(identity.inchi).to eq(ethanol_inchi)
     end
   end
+
+  describe '.identity_of_molfile_for' do
+    let(:molfile) { AsciiChem::Molfile.write(ethanol) }
+
+    it 'raises EngineMissingError with install guidance when no engine is configured' do
+      expect { described_class.identity_of_molfile_for(molfile) }
+        .to raise_error(AsciiChem::EngineMissingError, /install the IUPAC InChI software/)
+    end
+
+    it 'reads the written molfile through the configured engine' do
+      described_class.engine = AsciiChem::Inchi::BinaryEngine.new(bin: stub_bin)
+      identity = described_class.identity_of_molfile_for(molfile)
+      expect(identity.inchi).to eq(ethanol_inchi)
+      expect(identity.inchikey).to eq(ethanol_inchikey)
+    end
+  end
+end
+
+RSpec.describe AsciiChem::Inchi::Engine do
+  it 'declares both engine obligations abstract' do
+    engine = described_class.new
+    expect { engine.identity(nil) }.to raise_error(NotImplementedError, /#identity\b/)
+    expect { engine.identity_of_molfile('') }
+      .to raise_error(NotImplementedError, /#identity_of_molfile/)
+  end
 end
 
 RSpec.describe AsciiChem::Inchi::BinaryEngine do
@@ -46,6 +71,12 @@ RSpec.describe AsciiChem::Inchi::BinaryEngine do
   it 'implements the TODO.v2 10 engine interface' do
     expect(engine.to_inchi(ethanol)).to eq('InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3')
     expect(engine.to_inchikey(ethanol)).to eq('LFQSCWFLJHTTHZ-UHFFFAOYSA-N')
+  end
+
+  it 'reads a written molfile: the molfile leg of the pipe' do
+    identity = engine.identity_of_molfile(AsciiChem::Molfile.write(aspirin))
+    expect(identity.inchi).to eq('InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)')
+    expect(identity.inchikey).to eq('BSYNRYMUTXBXSQ-UHFFFAOYSA-N')
   end
 
   it 'raises EngineMissingError when the binary is not installed' do

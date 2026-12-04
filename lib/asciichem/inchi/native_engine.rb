@@ -33,7 +33,11 @@ module AsciiChem
       # model → molfile → chemomer → Identity. The molfile emission is
       # the pipe, exactly as in the BinaryEngine.
       def identity(molecule)
-        molfile = AsciiChem::Molfile.write(molecule)
+        identity_of_molfile(AsciiChem::Molfile.write(molecule))
+      end
+
+      # The molfile leg: chemomer reads the written bytes.
+      def identity_of_molfile(molfile)
         inchi = call(molfile, :chemomer_from_molfile)
         inchikey = call(molfile, :chemomer_inchikey)
         Identity.new(inchi: inchi, inchikey: inchikey)

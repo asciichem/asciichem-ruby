@@ -36,6 +36,16 @@ module AsciiChem
 
         selected.identity(molecule)
       end
+
+      # The identity of a WRITTEN molfile through the engine's molfile
+      # leg — the same engine selection and missing-engine contract as
+      # {identity_for}.
+      def identity_of_molfile_for(molfile, engine: nil)
+        selected = engine || self.engine
+        raise EngineMissingError, "no InChI engine configured — #{INSTALL_GUIDE}" if selected.nil?
+
+        selected.identity_of_molfile(molfile)
+      end
     end
   end
 end

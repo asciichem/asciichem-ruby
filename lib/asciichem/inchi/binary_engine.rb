@@ -33,7 +33,11 @@ module AsciiChem
       # the pipe: atom coordinates, charges and isotopes cross into
       # the engine through the V2000 block.
       def identity(molecule)
-        molfile = AsciiChem::Molfile.write(molecule)
+        identity_of_molfile(AsciiChem::Molfile.write(molecule))
+      end
+
+      # The molfile leg: inchi-1 reads the written bytes.
+      def identity_of_molfile(molfile)
         out = execute(molfile)
         inchi = out[/^InChI=\S+/]
         raise AsciiChem::Error, "#{bin} produced no InChI:\n#{out}" unless inchi
