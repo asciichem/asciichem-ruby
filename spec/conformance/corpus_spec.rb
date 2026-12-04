@@ -55,15 +55,38 @@ RSpec.describe 'asciichem-tests conformance corpus' do
   end
 
   # The molfile-write family's golden bytes (the cross-runtime writer
-  # contract) gate the laid writer byte-exactly. This repo's identity
-  # seam is the unlaid contract (layout: false, zero coordinates), so
-  # the rows report as a visible skip rather than silently passing —
-  # the skip lifts when a laid writer lands here under the shared
-  # semantic.
+  # contract) gate the laid writer byte-exactly. This repo's laid bytes
+  # are the elkrb layout's, not the reference writer's construction
+  # geometry, so the byte rows report as a visible skip rather than
+  # silently passing — the skip lifts when this writer converges on the
+  # shared layout. The family's truth column is gated right below: what
+  # the written molfile READS as is this repo's own acceptance.
   write_cases = cases.select { |c| c.key?('writtenMolfile') }
-  it 'reports the molfile-write family as a visible skip' do
-    skip "the identity seam is the unlaid contract; #{write_cases.length} molfile-write rows ungated" if write_cases.any?
+  it 'reports the molfile-write family as a visible skip on the bytes' do
+    skip "the laid bytes are the elkrb layout's; #{write_cases.length} molfile-write rows ungated on bytes" if write_cases.any?
     expect(write_cases).to be_empty
+  end
+
+  # The write family's truth column (asciichem-tests#56): the identity
+  # of THIS writer's own laid molfile must be the recorded truth of the
+  # row's SMILES. The byte pin alone is self-referential — a writer
+  # could flip a stereocentre's hand and stay green against a golden
+  # recorded from itself; this row reads the hand back. Engine-gated
+  # like the smiles identity above.
+  write_cases.select { |c| c.key?('inchi') }.each do |fixture|
+    id = fixture.fetch('id')
+
+    it "#{id} writes a molfile that reads as the recorded truth" do
+      engine = begin
+        AsciiChem::Inchi::NativeEngine.new
+      rescue AsciiChem::Error
+        skip 'no identity engine (set CHEMOMER_LIB to the built cdylib)'
+      end
+      molecule = AsciiChem.parse_smiles(fixture.fetch('smiles')).nodes.first
+      written = AsciiChem::Molfile.write(molecule, layout: true)
+      identity = AsciiChem::Inchi.identity_of_molfile_for(written, engine: engine)
+      expect(identity.inchi).to eq(fixture.fetch('inchi'))
+    end
   end
 
   parser_cases = cases.select { |c| c.key?('input') && !c.key?('lint') && !c.key?('convention') }
