@@ -11,6 +11,11 @@ module AsciiChem
     autoload :Writer, "asciichem/molfile/writer"
     autoload :FlatParity, "asciichem/molfile/flat_parity"
 
+    # V2000 atom-block valence column: 0 leaves the valence unstated,
+    # 15 states zero, and 14 is the format's maximum.
+    ZERO_VALENCE = 15
+    MAX_VALENCE = 14
+
     class << self
       # Parses a V2000 molfile into a Model::Molecule.
       def parse(text)

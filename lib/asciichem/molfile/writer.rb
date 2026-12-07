@@ -6,7 +6,12 @@ module AsciiChem
     # used when present; otherwise a deterministic 2D layout is
     # computed (Layout walks atoms in the same order as
     # Structure::Graph, so positions map by index). Charges and
-    # isotopes are emitted as `M  CHG` / `M  ISO` property lines.
+    # isotopes are emitted as `M  CHG` / `M  ISO` property lines; a
+    # stated hydrogen count rides the valence column (the total
+    # valence), the one hydrogen carrier every reader honours — the
+    # query-only hydrogen-count column turns the atom into a query in
+    # RDKit, and the reference skips it. The atom stereo-parity column
+    # stays at zero: the hand is the wedge's.
     #
     # Tetrahedral chirality crosses through the stereo construction:
     # each marked centre's heavy ligands sit in a trigonal triangle
@@ -28,7 +33,7 @@ module AsciiChem
         wedge: 1, hash: 1
       }.freeze
       BOND_STEREO = { wedge: 1, hash: 6 }.freeze
-      CHIRALITY_PARITY = { 'TH1' => 1, 'TH2' => 2 }.freeze
+      CHIRALITY_MARKS = %w[TH1 TH2].freeze
 
       def initialize(molecule, name: nil, layout: true)
         @molecule = molecule
@@ -72,10 +77,8 @@ module AsciiChem
         end
         atoms.each_with_index do |atom, index|
           x, y = coords[index]
-          lines << format("%10.4f%10.4f%10.4f %-3s 0  0%3d%3d  0  0  0  0  0  0  0  0  0",
-                          x, y, atom.z2 || 0.0, atom.element,
-                          CHIRALITY_PARITY.fetch(atom.chirality, 0),
-                          hcount_code(atom))
+          lines << format("%10.4f%10.4f%10.4f %-3s 0  0  0  0  0%3d  0  0  0  0  0  0  0",
+                          x, y, atom.z2 || 0.0, atom.element, valence_code(atom, index))
         end
 
         edges.each do |edge|
@@ -176,7 +179,7 @@ module AsciiChem
       def flat_wedge_bonds(atoms, edges)
         wedges = {}
         atoms.each_with_index do |atom, index|
-          next unless CHIRALITY_PARITY.key?(atom.chirality)
+          next unless CHIRALITY_MARKS.include?(atom.chirality)
 
           edge = edges.find { |e| e.from == index || e.to == index }
           next unless edge
@@ -206,7 +209,7 @@ module AsciiChem
 
           owner = @synthesis_owner
           centers = atoms.each_index.select do |index|
-            CHIRALITY_PARITY.key?(atoms[index].chirality)
+            CHIRALITY_MARKS.include?(atoms[index].chirality)
           end
           repaired = @unreadable.count do |center|
             !turn_reserved_apart(@synthesis_positions, neighbors_of(edges, center), centers, owner, center)
@@ -240,7 +243,7 @@ module AsciiChem
         claimed = {}
         @unreadable = []
         centers = atoms.each_index.select do |index|
-          CHIRALITY_PARITY.key?(atoms[index].chirality)
+          CHIRALITY_MARKS.include?(atoms[index].chirality)
         end
         centers.each do |index|
           bonds = edges.each_with_index.filter_map do |edge, edge_index|
@@ -371,17 +374,26 @@ module AsciiChem
         inversions % 2
       end
 
-      # MDL H-count code: 0 default, 1 H0, 2 H1, 3 H2, ... — so a
-      # stated count n crosses as n + 1.
-      def hcount_code(atom)
-        atom.hydrogens.nil? ? 0 : atom.hydrogens + 1
+      # The valence column: the total valence (bond order sum plus the
+      # stated hydrogens) of an atom whose hydrogen count the model
+      # states — the one hydrogen carrier every reader honours. An
+      # aromatic carrier states nothing here: its hydrogens are
+      # explicit atoms (materialize_aromatic_hydrogens) and the
+      # aromatic bond order is the reader's to assign.
+      def valence_code(atom, index)
+        return 0 if atom.aromatic || !atom.hydrogens.is_a?(Integer)
+
+        total = Perception.bond_order_sum(index, @edges) + atom.hydrogens
+        return 0 if total > MAX_VALENCE
+
+        total.zero? ? ZERO_VALENCE : total
       end
 
       # The H atom records materialized for aromatic carriers (see
       # materialize_aromatic_hydrogens); the writer's atom-line and
       # property-pair reads need only these fields.
       HydrogenAtom = Struct.new(:element, :z2, :chirality, :hydrogens,
-                                :charge, :isotope, keyword_init: true)
+                                :charge, :isotope, :aromatic, keyword_init: true)
 
       # Aromatic carriers lose their bracket H in the identity pipe:
       # the V2000 H-count column is oracle-ignored (the release engine
@@ -440,7 +452,7 @@ module AsciiChem
       # when the molecule is achiral — the elkrb layout stands.
       def synthesize_stereo(atoms, edges)
         centers = atoms.each_index.select do |index|
-          CHIRALITY_PARITY.key?(atoms[index].chirality)
+          CHIRALITY_MARKS.include?(atoms[index].chirality)
         end
         return if centers.empty?
 

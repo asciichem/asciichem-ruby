@@ -7,6 +7,11 @@ RSpec.describe AsciiChem::Molfile do
     format("%10.4f%10.4f%10.4f %-3s 0  0  0  0  0  0  0  0  0  0  0  0", x, y, z, sym)
   end
 
+  def atom_line_with(x, y, z, sym, parity: 0, valence: 0)
+    format("%10.4f%10.4f%10.4f %-3s 0  0%3d  0  0%3d  0  0  0  0  0  0",
+           x, y, z, sym, parity, valence)
+  end
+
   def bond_line(a, b, type, stereo = 0)
     format("%3d%3d%3d%3d  0  0  0  0  0  0  0", a, b, type, stereo)
   end
@@ -155,7 +160,7 @@ RSpec.describe AsciiChem::Molfile do
       expect(written).to include(bond_line(4, 6, 1))
     end
 
-    it "leaves non-aromatic hydrogens on the H-count column" do
+    it "leaves non-aromatic hydrogens to valence inference (no explicit atoms)" do
       # Recorded fixtures pin the alanine bytes: the stereocenter's H
       # derives by valence in every engine, so no explicit atom is
       # added for it.
@@ -167,18 +172,82 @@ RSpec.describe AsciiChem::Molfile do
         .to eq(%w[N C C C O O])
     end
   end
+
+  describe "wedge perception (foreign drawings)" do
+    let(:smiles) { AsciiChem::Smiles }
+
+    # RDKit's block for L-alanine, its parity column carrying a value
+    # (2) that is not the drawing's bond-order parity: the hand is the
+    # hash on the C-N bond, and the parity column must not be read.
+    let(:alanine_block) do
+      molfile("alanine",
+              [atom_line(1.5, -1.2990, 0.0, "N"),
+               atom_line_with(0.75, 0.0, 0.0, "C", parity: 2),
+               atom_line(1.5, 1.2990, 0.0, "C"),
+               atom_line(-0.75, 0.0, 0.0, "C"),
+               atom_line(-1.5, 1.2990, 0.0, "O"),
+               atom_line(-1.5, -1.2990, 0.0, "O")],
+              [bond_line(1, 2, 1), bond_line(2, 3, 1, 6), bond_line(2, 4, 1),
+               bond_line(4, 5, 2), bond_line(4, 6, 1)])
+    end
+
+    # RDKit's block for methyl phenyl sulfoxide: the centre's fourth
+    # ligand is a lone pair, its valence column stating 4 (a triple
+    # bond's worth — C, O and the ring add to four).
+    let(:sulfoxide_block) do
+      molfile("sulfoxide",
+              [atom_line(2.5833, -1.2990, 0.0, "C"),
+               atom_line_with(1.8333, 0.0, 0.0, "S", valence: 4),
+               atom_line(2.5833, 1.2990, 0.0, "O"),
+               atom_line(0.3333, 0.0, 0.0, "C"),
+               atom_line(-0.4167, 1.2990, 0.0, "C"),
+               atom_line(-1.9167, 1.2990, 0.0, "C"),
+               atom_line(-2.6667, 0.0, 0.0, "C"),
+               atom_line(-1.9167, -1.2990, 0.0, "C"),
+               atom_line(-0.4167, -1.2990, 0.0, "C")],
+              [bond_line(2, 1, 1, 1), bond_line(2, 3, 2), bond_line(2, 4, 1),
+               bond_line(4, 5, 2), bond_line(5, 6, 1), bond_line(6, 7, 2),
+               bond_line(7, 8, 1), bond_line(8, 9, 2), bond_line(9, 4, 1)])
+    end
+
+    it "reads the hand off the wedge and folds the wedge into a single bond" do
+      molecule = described_class.parse(alanine_block)
+      _atoms, edges = AsciiChem::Structure::Graph.build(molecule)
+      expect(edges.map(&:kind)).not_to include(:hash, :wedge)
+      expect(molecule.to_smiles)
+        .to eq(smiles.parse("N[C@@H](C)C(=O)O").nodes.first.to_smiles)
+    end
+
+    it "gives a perceived three-ligand centre its implicit hydrogen" do
+      molecule = described_class.parse(alanine_block)
+      centre = AsciiChem::Structure::Graph.build(molecule).first.find(&:chirality)
+      expect(centre.hydrogens).to eq(1)
+    end
+
+    it "keeps a lone-pair centre hydrogen-free" do
+      molecule = described_class.parse(sulfoxide_block)
+      expect(molecule.to_smiles)
+        .to eq(smiles.parse("C[S@](=O)c1ccccc1").nodes.first.to_smiles)
+    end
+  end
 end
 
 RSpec.describe "molfile stereo (L3 slice 6)" do
   subject(:molfile) { AsciiChem::Molfile }
   let(:smiles) { AsciiChem::Smiles }
 
-  it "emits tetrahedral chirality as the MDL atom parity field" do
+  it "writes neither the deprecated parity nor the query hydrogen-count column" do
     molecule = smiles.parse("N[C@@H](C)C(=O)O").nodes.first
     text = molfile.write(molecule)
     chiral_line = text.lines[5] # atom 2, the [C@@H]
     expect(chiral_line[31, 3].strip).to eq("C")
-    expect(chiral_line[39, 3].to_i).to eq(2)
+    # The hand is the wedge's: the atom stereo-parity column stays 0.
+    expect(chiral_line[39, 3].to_i).to eq(0)
+    # The hydrogen count is a query field (RDKit reads any nonzero as
+    # a query atom and drops the implicit hydrogen); it stays 0 too.
+    expect(chiral_line[42, 3].to_i).to eq(0)
+    # The stated hydrogen rides the valence column: three bonds + H.
+    expect(chiral_line[48, 3].to_i).to eq(4)
   end
 
   it "round-trips both alanine enantiomers through molfile" do
@@ -196,11 +265,13 @@ RSpec.describe "molfile stereo (L3 slice 6)" do
     expect(restored.to_smiles).not_to eq(molfile.parse(molfile.write(second)).to_smiles)
   end
 
-  it "carries stated hydrogens through the H-count field" do
-    molecule = smiles.parse("C[CH3]").nodes.first
-    restored = molfile.parse(molfile.write(molecule))
-    methyl = restored.nodes.find { |n| n.is_a?(AsciiChem::Model::Atom) && n.element == "C" && n.hydrogens }
-    expect(methyl.hydrogens).to eq(3)
+  it "carries stated hydrogens through the valence column" do
+    { "C[CH3]" => [nil, 3], "[NH4+]" => [4], "[NH2-]" => [2] }.each do |source, want|
+      molecule = smiles.parse(source).nodes.first
+      restored = molfile.parse(molfile.write(molecule))
+      atoms = AsciiChem::Structure::Graph.build!(restored).first
+      expect(atoms.map(&:hydrogens)).to eq(want), source
+    end
   end
 
   it "documents the V2000 directional-bond loss (E/Z)" do
@@ -375,5 +446,17 @@ RSpec.describe "molfile stereo (laid drawings read back)" do
     molfile = written("C[C@@H]1C[C@H]1C(=O)NCCC(=O)OC2=CC=C(C=C2)N(C)S(=O)(=O)C3=CC4=CC=CC=C4C=C3")
     expect(reading(molfile, 1)).to eq(2)
     expect(reading(molfile, 3)).to eq(1)
+  end
+
+  it "round-trips a first-atom centre through its laid drawing" do
+    # A centre that starts its component draws its hand like any
+    # other (RDKit's first-atom rule is the parser's and writer's
+    # concern, not the drawing's); the reader recovers it from the
+    # wedge.
+    %w{[C@H](F)(Cl)Br [C@@H](N)(C)C(=O)O [C@H]1(C(=NN=N1)Br)Br [C@](N)(O)(C)C(=O)}.each do |source|
+      molecule = AsciiChem.parse_smiles(source).nodes.first
+      restored = AsciiChem::Molfile.parse(written(source))
+      expect(restored.to_smiles).to eq(molecule.to_smiles), source
+    end
   end
 end
