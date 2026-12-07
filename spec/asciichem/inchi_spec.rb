@@ -129,4 +129,17 @@ RSpec.describe "InChI stereo layers (L3 slice 6)" do
     expect(identity.call("[C@H](F)(Cl)Br"))
       .to eq("InChI=1S/CHBrClF/c2-1(3)4/h1H/t1-/m1/s1")
   end
+
+  it "reads every isotope of a wrapped property block" do
+    # Nine isotopes ride two `M  ISO` lines; the reference reads none
+    # of a single longer line (the recording that found this is the
+    # breadth re-harvest's three deuterated triage rows).
+    bin = ENV.fetch("ASCIICHEM_INCHI_BIN", nil)
+    skip "set ASCIICHEM_INCHI_BIN to run the real-binary stereo check" unless bin
+
+    engine = AsciiChem::Inchi::BinaryEngine.new(bin: bin)
+    molecule = AsciiChem.parse_smiles("[13CH3]" + "[13CH2]" * 7 + "[13CH3]").nodes.first
+    inchi = AsciiChem::Inchi.identity_for(molecule, engine: engine).inchi
+    expect(inchi).to include("/i1+1,2+1,3+1,4+1,5+1,6+1,7+1,8+1,9+1")
+  end
 end

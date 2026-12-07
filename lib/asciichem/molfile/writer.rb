@@ -34,6 +34,9 @@ module AsciiChem
       }.freeze
       BOND_STEREO = { wedge: 1, hash: 6 }.freeze
       CHIRALITY_MARKS = %w[TH1 TH2].freeze
+      # The property block's entries ride eight to a line, the format's
+      # limit: the reference InChI reads none of a longer isotope line.
+      PROPERTY_ENTRIES = 8
 
       def initialize(molecule, name: nil, layout: true)
         @molecule = molecule
@@ -94,8 +97,8 @@ module AsciiChem
                           from + 1, to + 1, type, stereo)
         end
 
-        lines << property_line("M  CHG", charge_pairs(atoms))
-        lines << property_line("M  ISO", isotope_pairs(atoms))
+        lines.concat(property_lines("M  CHG", charge_pairs(atoms)))
+        lines.concat(property_lines("M  ISO", isotope_pairs(atoms)))
         lines << "M  END"
         lines.compact.join("\n") << "\n"
       end
@@ -584,11 +587,11 @@ module AsciiChem
         charge.end_with?("-") ? -count : count
       end
 
-      def property_line(prefix, pairs)
-        return nil if pairs.empty?
-
-        pairs.reduce(+"#{prefix}%3d" % pairs.length) do |line, (idx, value)|
-          line << format("%4d%4d", idx, value)
+      def property_lines(prefix, pairs)
+        pairs.each_slice(PROPERTY_ENTRIES).map do |slice|
+          slice.reduce(+"#{prefix}%3d" % slice.length) do |line, (idx, value)|
+            line << format("%4d%4d", idx, value)
+          end
         end
       end
     end
