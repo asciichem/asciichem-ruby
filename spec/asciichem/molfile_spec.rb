@@ -88,6 +88,14 @@ RSpec.describe AsciiChem::Molfile do
       expect(edges.first.kind).to eq(:wedge)
     end
 
+    it "leaves a stereo code on a multiple bond no stereo" do
+      # A wedge rides a single bond; the code on a double bond is not
+      # one, and the bond keeps its order.
+      molfile = ethanol_molfile.sub("2  3  1  0", "2  3  2  1")
+      _atoms, edges = AsciiChem::Structure::Graph.build(described_class.parse(molfile))
+      expect(edges.map(&:kind)).to eq(%i[single double])
+    end
+
     it "rejects truncated atom blocks" do
       broken = ethanol_molfile.lines.take(5).join
       expect { described_class.parse(broken) }
@@ -457,6 +465,21 @@ RSpec.describe "molfile stereo (laid drawings read back)" do
       molecule = AsciiChem.parse_smiles(source).nodes.first
       restored = AsciiChem::Molfile.parse(written(source))
       expect(restored.to_smiles).to eq(molecule.to_smiles), source
+    end
+  end
+
+  it "wedges a hypervalent centre on a single bond, never on its oxo bond" do
+    # A wedge rides a single bond; on the S=O bond no reader took the
+    # hand and the bond itself read back single.
+    %w{C[S@](=O)c1ccccc1 C[S@@](=O)c1ccccc1}.each do |source|
+      molecule = AsciiChem.parse_smiles(source).nodes.first
+      molfile = AsciiChem::Molfile.write(molecule)
+      counts = molfile.lines[3]
+      wedged = molfile.lines[4 + counts[0, 3].to_i, counts[3, 6].to_i]
+                      .select { |line| [1, 6].include?(line[9, 3].to_i) }
+      expect(wedged.length).to eq(1)
+      expect(wedged.first[6, 3].to_i).to eq(1)
+      expect(AsciiChem::Molfile.parse(molfile).to_smiles).to eq(molecule.to_smiles), source
     end
   end
 end

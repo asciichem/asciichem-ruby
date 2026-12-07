@@ -120,8 +120,10 @@ module AsciiChem
       end
 
       def bond_kind(type, stereo)
-        return :wedge if stereo == 1
-        return :hash if stereo == 6
+        # A wedge or hash rides a single bond; a stereo code on a
+        # multiple bond carries no stereo and leaves the bond its type.
+        return :wedge if stereo == 1 && type == 1
+        return :hash if stereo == 6 && type == 1
 
         { 1 => :single, 2 => :double, 3 => :triple, 4 => :aromatic }[type] ||
           raise(ParseError, "unsupported molfile bond type #{type}")
