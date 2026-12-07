@@ -173,15 +173,17 @@ module AsciiChem
       end
 
       # The no-layout emission's wedge rule: one per chiral atom on
-      # its first bond, TH1 up / TH2 down — the degenerate-coordinate
-      # semantics the coordinate-free fixtures record (no stereo
-      # derives from zeros).
+      # its first single bond, TH1 up / TH2 down — the
+      # degenerate-coordinate semantics the coordinate-free fixtures
+      # record (no stereo derives from zeros).
       def flat_wedge_bonds(atoms, edges)
         wedges = {}
         atoms.each_with_index do |atom, index|
           next unless CHIRALITY_MARKS.include?(atom.chirality)
 
-          edge = edges.find { |e| e.from == index || e.to == index }
+          edge = edges.find do |e|
+            e.kind == :single && (e.from == index || e.to == index)
+          end
           next unless edge
 
           stereo = atom.chirality == 'TH1' ? 1 : 6
@@ -254,7 +256,11 @@ module AsciiChem
             end
           end
           neighbors = bonds.map { |_, neighbor| neighbor }
-          candidates = wedge_candidates(index, bonds, neighbors).reject { |wedge_index, _| claimed[wedge_index] }
+          # A wedge rides a single bond: no reader accepts one on a
+          # multiple bond (a hypervalent centre's oxo ligand; SP3
+          # centres never face the case).
+          wedgable = bonds.select { |edge_index, _| edges[edge_index].kind == :single }
+          candidates = wedge_candidates(index, wedgable, neighbors).reject { |wedge_index, _| claimed[wedge_index] }
           next if candidates.empty?
 
           fitted = atoms[index].chirality == 'TH1' ? 1 : 6
