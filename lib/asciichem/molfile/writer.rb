@@ -45,16 +45,24 @@ module AsciiChem
         edges = @edges
         synthesize_stereo(atoms, edges) if @layout
 
+        coords = atoms.each_index.map do |index|
+          coordinates(atoms[index], index, atoms)
+        end
+        lay_out_ez(edges, coords)
+        # The wedges read the final geometry: the E/Z layout may move a
+        # centre or a ligand after the stereo construction placed it,
+        # and the repair the wedge assignment runs may move ligands
+        # again — the atom lines are written after both.
+        @synthesis_positions = coords if @synthesis_positions
+        wedges = assign_wedges(atoms, edges)
+        coords = @synthesis_positions if @synthesis_positions
+
         lines = []
         lines << @name.to_s
         lines << "  AsciiChem"
         lines << ""
         lines << format("%3d%3d  0  0  0  0  0  0  0  0999 V2000", atoms.length, edges.length)
-
-        coords = atoms.each_index.map do |index|
-          coordinates(atoms[index], index, atoms)
-        end
-        lay_out_ez(edges, coords)        # A non-finite coordinate is corrupt output by any standard
+        # A non-finite coordinate is corrupt output by any standard
         # (the oracle declines it and engines disagree about it); the
         # writer refuses rather than emitting it.
         coords.each_with_index do |(x, y), index|
@@ -70,7 +78,6 @@ module AsciiChem
                           hcount_code(atom))
         end
 
-        wedges = wedge_bonds(atoms, edges)
         edges.each do |edge|
           type = BOND_TYPES.fetch(edge.kind) do
             raise ParseError, "#{edge.kind} bonds have no molfile V2000 type"
@@ -136,6 +143,9 @@ module AsciiChem
           nx, ny = -dy / length, dx / length
           side = (edge.direction == :up ? 1 : -1) * (u_index > a_index ? 1 : -1)
           coords[u_index] = [px + nx * length * side, py + ny * length * side]
+          # The substituent's E/Z side is drawn information: the stereo
+          # repair never moves it.
+          (@pinned ||= {})[u_index] = true
         end
       end
 
@@ -178,17 +188,53 @@ module AsciiChem
         wedges
       end
 
+      # The wedges over the stereo construction: assigned centre by
+      # centre, the layout repaired where a centre cannot read, until
+      # every centre carries a wedge or no repair is left. Returns
+      # { edge.object_id => [from, to, stereo] }.
+      def assign_wedges(atoms, edges)
+        return wedge_bonds(atoms, edges) if @synthesis_positions.nil?
+
+        wedges = nil
+        6.times do
+          wedges = wedge_bonds(atoms, edges)
+          break if @unreadable.empty?
+
+          owner = @synthesis_owner
+          centers = atoms.each_index.select do |index|
+            CHIRALITY_PARITY.key?(atoms[index].chirality)
+          end
+          repaired = @unreadable.count do |center|
+            !turn_reserved_apart(@synthesis_positions, neighbors_of(edges, center), centers, owner, center)
+          end
+          break if repaired.zero?
+        end
+        wedges
+      end
+
+      def neighbors_of(edges, center)
+        edges.filter_map do |edge|
+          edge.from == center ? edge.to : (edge.to == center ? edge.from : nil)
+        end
+      end
+
       # One wedge per chiral atom through the stereo construction: the
-      # wedge rides the centre's first bond to a LATER atom, oriented
-      # centre → neighbour (the perception reads the code's first atom
-      # as the centre), TH1 up / TH2 down — flipped when the drawn
-      # triangle deviates from the canonical one (a reserved ligand
-      # sits where another centre put it). Returns
+      # wedge rides one of the centre's bonds, oriented centre →
+      # neighbour (the perception reads the code's first atom as the
+      # centre). The writer reads its own drawing the way the perception
+      # will ([`FlatParity`]): the wedge is the first LATER neighbour
+      # whose drawing defines a parity, and the code is up when that
+      # reading is the parity the mark asks for, down otherwise. A bond
+      # carries one wedge: a centre whose every readable bond another
+      # centre already claimed, or whose drawing defines no parity, is
+      # left for the repair ([`assign_wedges`]). Returns
       # { edge.object_id => [from, to, stereo] }.
       def wedge_bonds(atoms, edges)
         return flat_wedge_bonds(atoms, edges) if @synthesis_positions.nil?
 
         wedges = {}
+        claimed = {}
+        @unreadable = []
         centers = atoms.each_index.select do |index|
           CHIRALITY_PARITY.key?(atoms[index].chirality)
         end
@@ -200,45 +246,102 @@ module AsciiChem
               [edge_index, edge.from]
             end
           end
-          wedge = bonds.find { |_, neighbor| neighbor > index }
-          next unless wedge
-
-          wedge_index, = wedge
           neighbors = bonds.map { |_, neighbor| neighbor }
-          # The wedge bond reads center-first (the perception reads the
-          # code's first atom as the centre) — before the parity
-          # evaluations, which assume it.
-          kind = edges[wedge_index].kind
-          edges[wedge_index] =
-            if edges[wedge_index].from == index
-              Structure::Graph::Edge.new(from: index, to: edges[wedge_index].to, kind: kind)
-            else
-              Structure::Graph::Edge.new(from: index, to: edges[wedge_index].from, kind: kind)
-            end
-          canonical = atom_parity(canonical_triangle(index, neighbors), edges, wedge_index,
-                                  neighbors, 1)
-          actual = atom_parity(@synthesis_positions, edges, wedge_index, neighbors, 1)
-          deviates = !(canonical.nil? || actual.nil? || canonical == actual)
-          # The marks are defined over the SMILES semantic ligand
-          # order (Atom#ligand_order, set by the SMILES parser at
-          # marked centres); the recipe's slots and the perception's
-          # composition run in bond order. The reordering's parity
-          # flips the hand the mark asks for exactly when a ring bond
-          # closed late — fold it into the code with the geometric
-          # deviation (the chemomer#159 ring-closure class).
-          order_delta = order_delta_for(atoms[index], neighbors)
-          flip = deviates ^ (order_delta == 1)
+          candidates = wedge_candidates(index, bonds, neighbors).reject { |wedge_index, _| claimed[wedge_index] }
+          next if candidates.empty?
+
           fitted = atoms[index].chirality == 'TH1' ? 1 : 6
-          stereo = if flip && fitted == 1
-                     6
-                   elsif flip
-                     1
-                   else
-                     fitted
-                   end
-          wedges[edges[wedge_index].object_id] = [index, edges[wedge_index].to, stereo]
+          chosen = nil
+          if [3, 4].include?(neighbors.length)
+            # The parity value the mark asks for, in the reader's own
+            # numbering: over four drawn ligands TH1 reads odd and TH2
+            # even — the ordered ligands' handedness — and over three
+            # the other way round, the reader inverting once for the
+            # hydrogen it appends. The marks are defined over the SMILES
+            # semantic ligand order (Atom#ligand_order, set by the SMILES
+            # parser at marked centres) while the reader walks the bond
+            # order; the reordering's parity flips the value exactly when
+            # a ring bond closed late (the chemomer#159 ring-closure
+            # class).
+            four = neighbors.length == 4
+            required = if fitted == 1
+                         four ? 1 : 2
+                       else
+                         four ? 2 : 1
+                       end
+            required = 3 - required if order_delta_for(atoms[index], neighbors) == 1
+            candidates.each do |wedge_index, target|
+              # Two ligands on one ray leave the reading to the reader's
+              # tie order — no candidate of such a drawing is trusted,
+              # the repair turns the reserved ones apart instead.
+              next unless ligands_apart?(@synthesis_positions, index, neighbors)
+
+              reading = flat_reading(@synthesis_positions, index, neighbors, target)
+              next unless reading.is_a?(Integer)
+
+              chosen = [wedge_index, reading == required ? 1 : 6]
+              break
+            end
+          end
+          unless chosen
+            # No readable bond: the fitted code on the first free one —
+            # the perception records the centre undefined until a repair
+            # makes it read.
+            @unreadable << index
+            chosen = [candidates.first.first, fitted]
+          end
+          wedge_index, stereo = chosen
+          claimed[wedge_index] = true
+          # The wedge bond reads center-first (the perception reads the
+          # code's first atom as the centre).
+          kind = edges[wedge_index].kind
+          target = edges[wedge_index].from == index ? edges[wedge_index].to : edges[wedge_index].from
+          edges[wedge_index] = Structure::Graph::Edge.new(from: index, to: target, kind: kind)
+          wedges[edges[wedge_index].object_id] = [index, target, stereo]
         end
         wedges
+      end
+
+      # The centre's bonds that may carry the wedge, `(edge index,
+      # neighbour)`: the later neighbours in bond order first, then the
+      # earlier ones; at a four-ligand centre the wedge prefers the
+      # first three in neighbour order.
+      def wedge_candidates(index, bonds, neighbors)
+        later = bonds.select { |_, neighbor| neighbor > index }
+        earlier = bonds.select { |_, neighbor| neighbor < index }
+        if neighbors.length >= 4
+          later = later.sort_by { |_, neighbor| neighbors.index(neighbor) < 3 ? 0 : 1 }
+        end
+        later + earlier
+      end
+
+      # Whether every pair of the centre's ligand directions is its own
+      # ray: two ligands drawn on one direction leave the reading to the
+      # reader's tie order. The reader's own gates refuse the genuinely
+      # ambiguous spreads; this only refuses the exact tie.
+      def ligands_apart?(positions, center, neighbors)
+        cx, cy = positions[center]
+        radians = neighbors.map do |neighbor|
+          Math.atan2(positions[neighbor][1] - cy, positions[neighbor][0] - cx)
+        end
+        radians.each_with_index.all? do |one, i|
+          radians[(i + 1)..].all? do |other|
+            delta = (one - other).abs % (2.0 * Math::PI)
+            [delta, (2.0 * Math::PI) - delta].min > 2.0 * Math::PI / 180.0
+          end
+        end
+      end
+
+      # The perception's reading of the centre over `positions` with a
+      # wedge on the bond to `target` ([`FlatParity`]): the parity value,
+      # or the undefined/unknown verdict.
+      def flat_reading(positions, center, neighbors, target)
+        cx, cy = positions[center]
+        ligands = neighbors.map do |neighbor|
+          [positions[neighbor][0] - cx, positions[neighbor][1] - cy]
+        end
+        lifts = neighbors.map { |neighbor| neighbor == target ? :up : :plane }
+        FlatParity.parity(ligands, lifts)
       end
 
       # The permutation parity between the centre's semantic ligand
@@ -262,53 +365,6 @@ module AsciiChem
           end
         end
         inversions % 2
-      end
-
-      # The canonical triangle's positions: every ligand at its angle
-      # slot around the centre (the construction's no-reservation
-      # geometry — the deviation's reference).
-      def canonical_triangle(center, neighbors)
-        scale = 60.0
-        angles = [90.0, 210.0, 330.0].map { |a| a * Math::PI / 180.0 }
-        cx = @synthesis_positions[center].first
-        positions = @synthesis_positions.dup
-        neighbors.take(3).each_with_index do |neighbor, slot|
-          radians = angles[slot]
-          positions[neighbor] = [cx + scale * Math.cos(radians), scale * Math.sin(radians)]
-        end
-        positions
-      end
-
-      # The 3D parity lift (the chemomer canonical/stereo atom_parity):
-      # the heavy ligands lift to normalized 3D — the wedge bond's
-      # target carries z = ± its drawn length — the implicit hydrogen
-      # closes the tetrahedron at −(sum), and the bit is the triple
-      # product's sign (negative = odd), inverted once because the H
-      # was appended last. nil for degenerate geometry.
-      def atom_parity(positions, edges, wedge_index, ligands, code)
-        wedge = edges[wedge_index]
-        cx, cy = positions[wedge.from]
-        sign = code == 1 ? -1.0 : 1.0
-        coord = ligands.take(3).map do |atom|
-          x, y = positions[atom]
-          dx, dy = x - cx, y - cy
-          len = Math.sqrt(dx * dx + dy * dy)
-          return nil if len < 1e-9
-
-          z = atom == wedge.to ? sign * len : 0.0
-          [dx / len, dy / len, z / len]
-        end
-        hydrogen = [0, 1, 2].map { |axis| -coord.sum { |v| v[axis] } }
-        v1 = (0..2).map { |axis| coord[1][axis] - coord[0][axis] }
-        v2 = (0..2).map { |axis| coord[2][axis] - coord[0][axis] }
-        v3 = (0..2).map { |axis| hydrogen[axis] - coord[0][axis] }
-        cross = [v1[1] * v2[2] - v1[2] * v2[1],
-                 v1[2] * v2[0] - v1[0] * v2[2],
-                 v1[0] * v2[1] - v1[1] * v2[0]]
-        triple = cross.each_index.sum { |axis| cross[axis] * v3[axis] }
-        return nil if triple.abs < 1e-12
-
-        (triple < 0.0 ? 1 : 0) ^ 1
       end
 
       # MDL H-count code: 0 default, 1 H0, 2 H1, 3 H2, ... — so a
@@ -387,23 +443,107 @@ module AsciiChem
         scale = 60.0
         positions = atoms.each_index.map { |index| [index * scale, 0.0] }
         angles = [90.0, 210.0, 330.0].map { |a| a * Math::PI / 180.0 }
+        # A centre with four heavy ligands has no hydrogen behind the
+        # plane: its fourth ligand needs a drawn slot of its own, or
+        # two ligands share the string-order axis and the drawing is
+        # ambiguous. The slots then go to the movable ligands in
+        # turn — none is spent on a reserved one.
+        four_angles = angles + [270.0 * Math::PI / 180.0]
         placed = {}
+        owner = {}
+        @synthesis_owner = owner
         centers.each do |center|
           neighbors = edges.filter_map do |edge|
             edge.from == center ? edge.to : (edge.to == center ? edge.from : nil)
           end
           next if neighbors.length < 2
 
-          neighbors.take(3).each_with_index do |neighbor, slot|
-            next if centers.include?(neighbor) || placed.key?(neighbor)
-
-            radians = angles[slot]
+          movable = neighbors.reject { |neighbor| centers.include?(neighbor) || placed.key?(neighbor) }
+          slots = if neighbors.length >= 4
+                    movable.take(4).each_with_index.map { |neighbor, slot| [neighbor, four_angles[slot]] }
+                  else
+                    neighbors.take(3).each_with_index.filter_map do |neighbor, slot|
+                      [neighbor, angles[slot]] unless centers.include?(neighbor) || placed.key?(neighbor)
+                    end
+                  end
+          slots.each do |neighbor, radians|
             positions[neighbor] = [positions[center].first + scale * Math.cos(radians),
                                    scale * Math.sin(radians)]
             placed[neighbor] = true
+            owner[neighbor] = center
           end
         end
         @synthesis_positions = positions
+      end
+
+      # A centre that cannot read has two ligands on one ray, or two in
+      # a straight line: the construction leaves a reserved ligand —
+      # another centre, or a ligand an earlier centre placed — on the
+      # string-order axis beside its own chain neighbours.
+      # Turns one reserved ligand of the unreadable `center` into the
+      # widest gap between its other ligands, or draws a far one at the
+      # centre's bond length; false when it did, true when no reserved
+      # ligand sits on a crowded ray, a straight line, or a bond too long
+      # to read.
+      def turn_reserved_apart(positions, neighbors, centers, owner, center)
+        cx, cy = positions[center]
+        radians = neighbors.to_h do |neighbor|
+          [neighbor, Math.atan2(positions[neighbor][1] - cy, positions[neighbor][0] - cx)]
+        end
+        separation = lambda do |one, other|
+          delta = (radians[one] - radians[other]).abs % (2.0 * Math::PI)
+          [delta, 2.0 * Math::PI - delta].min
+        end
+        reserved = neighbors.select do |neighbor|
+          (centers.include?(neighbor) || owner.key?(neighbor)) && !@pinned&.key?(neighbor)
+        end
+        crowded, straight = reserved.partition do |neighbor|
+          neighbors.any? do |other|
+            other != neighbor && separation.call(neighbor, other) < 25.0 * Math::PI / 180.0
+          end
+        end
+        victim = (crowded + straight.select do |neighbor|
+          neighbors.any? do |other|
+            other != neighbor && (separation.call(neighbor, other) - Math::PI).abs < 15.0 * Math::PI / 180.0
+          end
+        end).max
+        distance = lambda do |neighbor|
+          Math.hypot(positions[neighbor][0] - cx, positions[neighbor][1] - cy)
+        end
+        if victim
+          others = neighbors.reject { |neighbor| neighbor == victim }
+                           .sort_by { |neighbor| radians[neighbor] }
+          widest = others.each_with_index.map do |neighbor, slot|
+            after = radians[others[(slot + 1) % others.length]]
+            after += 2.0 * Math::PI if slot + 1 == others.length
+            [after - radians[neighbor], radians[neighbor]]
+          end.max_by { |gap, _| gap }
+          gap, start = widest
+          angle = start + gap / 2.0
+          reach = distance.call(victim)
+        else
+          # A bond far longer than the centre's others fails the reader's
+          # length-ratio gate (a ring closed across the string-order
+          # axis): the far reserved ligand is drawn at the centre's own
+          # bond length, in the direction it already points.
+          victim = reserved.max_by { |neighbor| distance.call(neighbor) }
+          return true if victim.nil?
+
+          reach = neighbors.map { |neighbor| distance.call(neighbor) }.min
+          return true if distance.call(victim) < 30.0 * reach
+
+          angle = radians[victim]
+        end
+        target = [cx + reach * Math.cos(angle), cy + reach * Math.sin(angle)]
+        step = [target[0] - positions[victim][0], target[1] - positions[victim][1]]
+        positions[victim] = target
+        owner.each do |ligand, placer|
+          next unless placer == victim
+          next if @pinned&.key?(ligand)
+
+          positions[ligand] = [positions[ligand][0] + step[0], positions[ligand][1] + step[1]]
+        end
+        false
       end
 
       def charge_pairs(atoms)

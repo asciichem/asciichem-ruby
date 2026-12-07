@@ -153,8 +153,11 @@ module AsciiChem
           end
         else
           @open_rings[digit] = @parent
-          slot = (@ligand_orders[@parent] ||= []).length
-          @pending_ring_slots[digit] = [@parent, slot]
+          order = (@ligand_orders[@parent] ||= [])
+          # Each opening digit holds a slot of its own, in digit order:
+          # a second digit on the same atom sits after the first.
+          opened = @pending_ring_slots.values.count { |(atom, _)| atom == @parent }
+          @pending_ring_slots[digit] = [@parent, order.length + opened]
         end
       end
 
