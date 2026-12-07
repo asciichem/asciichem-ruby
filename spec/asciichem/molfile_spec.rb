@@ -179,6 +179,16 @@ RSpec.describe AsciiChem::Molfile do
       expect(written.lines[4, 6].map { |line| line[31, 3].strip })
         .to eq(%w[N C C C O O])
     end
+
+    it "wraps a property block at eight entries a line" do
+      # The reference InChI reads no isotope of a longer line; the
+      # continuation line carries the rest.
+      molecule = AsciiChem.parse_smiles("[13CH3]" + "[13CH2]" * 7 + "[13CH3]").nodes.first
+      written = described_class.write(molecule)
+      iso = written.lines.select { |line| line.start_with?("M  ISO") }
+      expect(iso.map { |line| line[6, 3].to_i }).to eq([8, 1])
+      expect(described_class.write(described_class.parse(written))).to eq(written)
+    end
   end
 
   describe "wedge perception (foreign drawings)" do

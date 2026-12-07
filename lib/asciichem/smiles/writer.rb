@@ -175,9 +175,9 @@ module AsciiChem
         chirality = @atoms[index].chirality
         return '' unless chirality
 
-        reference = ([:h] if @atoms[index].hydrogens) || []
+        reference = ([:h] if @atoms[index].hydrogens.to_i.positive?) || []
         reference += @atoms[index].ligand_order || @model_neighbours[index]
-        written = ([:h] if @atoms[index].hydrogens) || []
+        written = ([:h] if @atoms[index].hydrogens.to_i.positive?) || []
         written += @written_order[index]
         inversions = 0
         written.each_with_index do |item, i|
@@ -339,9 +339,10 @@ module AsciiChem
             t << atom.isotope if atom.isotope
             t << symbol
             t << chirality_token(index) if stereo && atom.chirality
-            if !atom.hydrogens.nil? || hetero_needs_h
+            # A bracket atom without a stated hydrogen count carries
+            # none, so only a positive count writes an H at all.
+            if hyd.to_i.positive?
               t << 'H'
-              # Stated zero is H0, not a bare H (which means one).
               t << hyd.to_s unless hyd == 1
             end
             t << charge_suffix(atom.charge) if atom.charge

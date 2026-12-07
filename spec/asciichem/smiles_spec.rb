@@ -29,6 +29,22 @@ RSpec.describe AsciiChem::Smiles do
       expect(described_class.parse("[O-2]").nodes.first.nodes.first.charge).to eq("2-")
     end
 
+    it "gives a bracket atom exactly the hydrogens its brackets state" do
+      # RDKit: `[Si]C` is the silylene CH3Si, `[C]C` C2H3, `[c]1ccccc1`
+      # the phenyl radical — a bracket atom without an H carries none,
+      # where an unbracketed organic-subset atom takes the valence rule.
+      {
+        "[Si]C" => [0, nil], "[B]C" => [0, nil], "[C]C" => [0, nil],
+        "[CH]C" => [1, nil], "[N]C" => [0, nil],
+        "[nH]1cccc1" => [1, nil, nil, nil, nil]
+      }.each do |source, wanted|
+        atoms = described_class.parse(source).nodes.first.nodes.grep(AsciiChem::Model::Atom)
+        expect(atoms.map(&:hydrogens)).to eq(wanted), source
+      end
+      expect(described_class.parse("CCO").nodes.first.nodes.grep(AsciiChem::Model::Atom)
+        .map(&:hydrogens)).to eq([nil, nil, nil])
+    end
+
     it "parses aromatic rings with aromatic bonds" do
       molecule = described_class.parse("c1ccccc1").nodes.first
       atoms = molecule.nodes.grep(AsciiChem::Model::Atom)

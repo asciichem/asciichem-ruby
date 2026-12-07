@@ -223,7 +223,12 @@ module AsciiChem
         isotope = digits
         symbol = bracket_symbol
         chirality = read_chirality
-        hydrogens = hcount
+        # A bracket atom carries exactly the hydrogens its brackets
+        # state — none when they state none (RDKit: `[Si]C` is the
+        # silylene CH3Si, `[c]1ccccc1` the phenyl radical); an
+        # unbracketed organic-subset atom leaves the count to the
+        # valence rule.
+        hydrogens = hcount || 0
         charge = bracket_charge
         skip_class
         expect(']')

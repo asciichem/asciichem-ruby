@@ -104,15 +104,19 @@ module AsciiChem
     # that the hydrogen-valence sum fits, minus that sum. The sum must
     # come from #hydrogen_valence_sum (aromatic-aware).
     # - Atoms that STATE hydrogens ([NH4+], [CH4]) return 0 — never
-    #   add to what the source said.
+    #   add to what the source said. A stated zero ([Si], a bracket
+    #   atom without an H) is the source's word the same way.
     # - Charged atoms return nil: charge algebra on valence is
     #   element-specific and deferred until the perception pass grows
-    #   one (wrong implicit hydrogens are worse than none).
+    #   one (wrong implicit hydrogens are worse than none). A charged
+    #   atom's stated zero defers too ([O-]); a stated positive count
+    #   is already complete and answers 0.
     # - Elements without a table entry, non-integral or over-valent
     #   sums return nil — never invent.
     def implicit_hydrogens(atom, valence_sum)
-      return 0 if atom.hydrogens
+      return 0 if atom.hydrogens.to_i.positive?
       return nil if atom.charge
+      return 0 if atom.hydrogens
 
       deficits = valence_deficits(atom.element, valence_sum)
       return nil if deficits.empty?

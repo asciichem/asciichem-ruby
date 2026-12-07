@@ -183,16 +183,18 @@ module AsciiChem
         end
       end
 
-      # 15 states zero hydrogens; a column that leaves no room for
-      # hydrogen (RDKit's hypervalent sulphur) states none, as an
-      # unstated column does. Aromatics are the reader's to assign,
-      # so their codes are not interpreted here.
+      # 15 states zero hydrogens; a total equal to the bond order sum
+      # states zero too (the column is the atom's whole valence, so
+      # nothing is left for hydrogen — `[B]C` reads back a bracket
+      # boron, not a boron left to the valence rule), and a total
+      # below it is inconsistent — unstated. Aromatics are the
+      # reader's to assign, so their codes are not interpreted here.
       def stated_hydrogens(index, code, bonds)
         return 0 if code == ZERO_VALENCE
         return nil if touches_aromatic?(index, bonds)
 
         count = code - bond_order_sum(index, bonds)
-        count.positive? ? count : nil
+        count.negative? ? nil : count
       end
 
       # Tetrahedral chirality is read off the wedges: a bond's first
