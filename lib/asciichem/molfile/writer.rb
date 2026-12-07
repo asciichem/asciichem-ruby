@@ -143,9 +143,13 @@ module AsciiChem
           nx, ny = -dy / length, dx / length
           side = (edge.direction == :up ? 1 : -1) * (u_index > a_index ? 1 : -1)
           coords[u_index] = [px + nx * length * side, py + ny * length * side]
-          # The substituent's E/Z side is drawn information: the stereo
-          # repair never moves it.
-          (@pinned ||= {})[u_index] = true
+          # The substituent's side of the axis is drawn information: the
+          # stereo repair moves neither the substituent nor the axis it
+          # reads against.
+          @pinned ||= {}
+          @pinned[u_index] = true
+          @pinned[p_index] = true
+          @pinned[q_index] = true
         end
       end
 
