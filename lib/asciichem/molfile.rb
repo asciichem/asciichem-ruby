@@ -9,6 +9,7 @@ module AsciiChem
   module Molfile
     autoload :Parser, "asciichem/molfile/parser"
     autoload :Writer, "asciichem/molfile/writer"
+    autoload :FlatParity, "asciichem/molfile/flat_parity"
 
     class << self
       # Parses a V2000 molfile into a Model::Molecule.

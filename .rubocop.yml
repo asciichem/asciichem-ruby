@@ -14,6 +14,7 @@ Metrics/MethodLength:
   Max: 40
   Exclude:
     - "lib/asciichem/parser.rb"
+    - "lib/asciichem/molfile/flat_parity.rb"
 
 Metrics/ClassLength:
   Max: 200
@@ -36,12 +37,16 @@ Style/Documentation:
 # CML extension modules are cohesive by design — splitting them
 # would harm readability. They each house one side-channel (atom
 # attributes, top-level elements, group preservation) plus the
-# four-method collect/inject/extract/restore cycle.
+# four-method collect/inject/extract/restore cycle. The flat-drawing
+# parity is a letter port of the reference's geometry (chemomer's
+# tetra_geometry carries the same port) and keeps the source's shape,
+# vector helpers naming their vectors a, b, c as the source does.
 Metrics/ModuleLength:
   Exclude:
     - "lib/asciichem/cml/extensions.rb"
     - "lib/asciichem/cml/group_extensions.rb"
     - "lib/asciichem/layout/depiction_placer.rb"
+    - "lib/asciichem/molfile/flat_parity.rb"
 
 # The depiction placer is one cohesive geometry algorithm (ring
 # polygons, fused-ring fitting, zigzag growth); its trigonometric
@@ -50,12 +55,18 @@ Metrics/ModuleLength:
 Metrics/AbcSize:
   Exclude:
     - "lib/asciichem/layout/depiction_placer.rb"
+    - "lib/asciichem/molfile/flat_parity.rb"
 Metrics/CyclomaticComplexity:
   Exclude:
     - "lib/asciichem/layout/depiction_placer.rb"
+    - "lib/asciichem/molfile/flat_parity.rb"
 Metrics/PerceivedComplexity:
   Exclude:
     - "lib/asciichem/layout/depiction_placer.rb"
+    - "lib/asciichem/molfile/flat_parity.rb"
+Metrics/ParameterLists:
+  Exclude:
+    - "lib/asciichem/molfile/flat_parity.rb"
 
 # Short names for chemistry primitives (`el` for element, `iso`
 # for isotope) match the grammar's term set.
@@ -63,3 +74,4 @@ Naming/MethodParameterName:
   Exclude:
     - "lib/asciichem/cml/group_extensions.rb"
     - "lib/asciichem/transform.rb"
+    - "lib/asciichem/molfile/flat_parity.rb"

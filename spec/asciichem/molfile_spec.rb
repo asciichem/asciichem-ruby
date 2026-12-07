@@ -314,3 +314,66 @@ RSpec.describe 'Structure::Graph.build! (structure writers)' do
     end
   end
 end
+
+RSpec.describe "molfile stereo (laid drawings read back)" do
+  # The reader's view of a written centre: its neighbours, their
+  # offsets and how each bond lifts.
+  def geometry(molfile, center)
+    lines = molfile.lines
+    atoms = lines[3][0, 3].to_i
+    bonds = lines[3][3, 3].to_i
+    xy = lines[4, atoms].map { |line| [line[0, 10].to_f, line[10, 10].to_f] }
+    neighbors = []
+    lifts = []
+    lines[4 + atoms, bonds].each do |line|
+      from = line[0, 3].to_i - 1
+      to = line[3, 6].to_i - 1
+      code = line[9, 3].to_i
+      next unless from == center || to == center
+
+      neighbors << (from == center ? to : from)
+      lifts << (from == center ? { 1 => :up, 6 => :down }.fetch(code, :plane) : :plane)
+    end
+    cx, cy = xy[center]
+    [neighbors, neighbors.map { |n| [xy[n][0] - cx, xy[n][1] - cy] }, lifts]
+  end
+
+  def reading(molfile, center)
+    _, ligands, lifts = geometry(molfile, center)
+    AsciiChem::Molfile::FlatParity.parity(ligands, lifts)
+  end
+
+  def written(smiles)
+    AsciiChem.parse_smiles(smiles).nodes.first.to_molfile
+  end
+
+  it "draws a four-ligand centre so the reader sees the SMILES hand" do
+    # RDKit reads the SMILES centre as R and the oracle reads this
+    # drawing as the same hand (PubChem's `/t8-/m1/s1`): TH1 over four
+    # drawn ligands reads odd, its enantiomer even.
+    expect(reading(written("COC1=C(C(=O)[C@](C1)(C(=O)OC)O)Br"), 6)).to eq(1)
+    expect(reading(written("COC1=C(C(=O)[C@@](C1)(C(=O)OC)O)Br"), 6)).to eq(2)
+  end
+
+  it "keeps two ring digits on a chiral atom in digit order" do
+    molecule = AsciiChem.parse_smiles("C[C@]12CC[C@H](C1(C)C)C[C@H]2NC(=O)N").nodes.first
+    centre = molecule.nodes.find do |node|
+      node.is_a?(AsciiChem::Model::Atom) && node.ligand_order&.length == 4
+    end
+    expect(centre.ligand_order).to eq([0, 5, 9, 2])
+
+    molfile = AsciiChem::Molfile.write(molecule)
+    expect(reading(molfile, 1)).to eq(1)
+    expect(reading(molfile, 4)).to eq(2)
+    expect(reading(molfile, 9)).to eq(1)
+  end
+
+  it "turns reserved ligands apart until every centre reads" do
+    # A cyclobutane whose two centres are each other's ligands: left on
+    # the string-order axis, two ligands share a ray and the reader
+    # records the centre undefined.
+    molfile = written("C[C@@H]1C[C@H]1C(=O)NCCC(=O)OC2=CC=C(C=C2)N(C)S(=O)(=O)C3=CC4=CC=CC=C4C=C3")
+    expect(reading(molfile, 1)).to eq(2)
+    expect(reading(molfile, 3)).to eq(1)
+  end
+end
