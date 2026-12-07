@@ -54,7 +54,19 @@ module AsciiChem
         # reordering parity against the bond order from it.
         @atoms.each_with_index do |atom, index|
           order = @ligand_orders[index]
-          atom.ligand_order = order if atom.chirality && order
+          next unless atom.chirality && order
+
+          atom.ligand_order = order
+          # A centre that starts the component has no previous atom:
+          # with its hydrogen written in the brackets the mark is read
+          # looking down that hydrogen's bond, which is the mid-chain
+          # reading's opposite (RDKit: `[C@H](Cl)(F)C` is
+          # `Cl[C@@H](F)C`, while the four-ligand forms agree). The
+          # model's reference order holds the hydrogen first, so the
+          # mark crosses as its own opposite.
+          next unless index.zero? && order.length == 3 && atom.hydrogens.to_i.positive?
+
+          atom.chirality = atom.chirality == 'TH1' ? 'TH2' : 'TH1'
         end
 
         unless @open_rings.empty?

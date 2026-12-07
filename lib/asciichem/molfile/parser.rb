@@ -6,9 +6,12 @@ module AsciiChem
     # (3 lines), counts line, atom block, bond block, property block.
     # Charges come from `M  CHG`, isotopes from the mass-difference
     # field or `M  ISO`, bond stereo codes 1/6 become wedge/hash.
+    # Tetrahedral chirality is read off the wedges and the
+    # coordinates; a stated hydrogen count rides the valence column.
     class Parser
       def initialize(text)
         @lines = text.lines.map(&:chomp)
+        @valence_codes = []
       end
 
       def parse
@@ -24,23 +27,9 @@ module AsciiChem
 
         atoms = parse_atoms(atom_count)
         bonds = parse_bonds(bond_count)
+        apply_valence_hydrogens!(atoms, bonds)
+        perceive_wedges!(atoms, bonds)
         properties = parse_properties
-
-        # A wedge/hash bond on an atom whose parity field already
-        # carries chirality is that chirality's wedge (our writer
-        # emits exactly that pair), not an independent bond kind —
-        # fold it back to its plain single bond.
-        chiral = atoms.each_with_index
-                      .select { |atom, _| atom.chirality }
-                      .map { |_, i| i }
-        bonds = bonds.map do |bond|
-          if %i[wedge hash].include?(bond[:kind]) &&
-             (chiral.include?(bond[:from]) || chiral.include?(bond[:to]))
-            bond.merge(kind: :single)
-          else
-            bond
-          end
-        end
 
         apply_legacy_charge!(atoms)
         apply_charges!(atoms, properties[:charges])
@@ -90,9 +79,8 @@ module AsciiChem
             element: element,
             x2: x, y2: y, z2: z,
             isotope: isotope_from_mass_diff(element, mass_diff),
-            chirality: chirality_from_parity(line[39, 3].to_i),
             hydrogens: hydrogens_from_hcount(line[42, 3].to_i)
-          )
+          ).tap { @valence_codes[i - 1] = line[48, 3].to_i }
         end
       end
 
@@ -172,17 +160,136 @@ module AsciiChem
         nil
       end
 
-      # MDL atom parity: 1 odd, 2 even, 0/3 not stereo (or either).
-      # The parity is relative to the neighbour order in the bond
-      # block, which the linearizer preserves — the same ordering the
-      # SMILES TH1/TH2 convention uses.
-      def chirality_from_parity(parity)
-        { 1 => 'TH1', 2 => 'TH2' }[parity]
-      end
-
-      # MDL H-count code: 0 default, 1 H0, 2 H1, 3 H2, ...
+      # MDL H-count code: 0 default, 1 H0, 2 H1, 3 H2, ... (the
+      # historical query column; older files carry it).
       def hydrogens_from_hcount(code)
         code >= 1 ? code - 1 : nil
+      end
+
+      # A stated hydrogen count rides the valence column: the total
+      # valence (bond order sum plus hydrogens) that every reader
+      # honours, where the query-only hydrogen-count column does not
+      # reach the reference.
+      def apply_valence_hydrogens!(atoms, bonds)
+        atoms.each_with_index do |atom, index|
+          next unless atom.hydrogens.nil?
+
+          code = @valence_codes[index].to_i
+          next if code.zero?
+
+          atom.hydrogens = stated_hydrogens(index, code, bonds)
+        end
+      end
+
+      # 15 states zero hydrogens; a column that leaves no room for
+      # hydrogen (RDKit's hypervalent sulphur) states none, as an
+      # unstated column does. Aromatics are the reader's to assign,
+      # so their codes are not interpreted here.
+      def stated_hydrogens(index, code, bonds)
+        return 0 if code == ZERO_VALENCE
+        return nil if touches_aromatic?(index, bonds)
+
+        count = code - bond_order_sum(index, bonds)
+        count.positive? ? count : nil
+      end
+
+      # Tetrahedral chirality is read off the wedges: a bond's first
+      # atom is its narrow end, its code a lift (1 up, 6 down), and
+      # the remaining ligands lie in the plane. The reading — the
+      # same [FlatParity] the writer chooses each wedge by — is taken
+      # over the bond block's neighbour order, recorded with that
+      # order as the atom's ligand order so the writers fold their own
+      # reordering against it. A drawing the reading declines leaves
+      # the wedge a bond.
+      def perceive_wedges!(atoms, bonds)
+        wedges_by_centre(bonds).each do |centre, wedge_indexes|
+          # Two wedges at one centre state an ambiguous drawing: leave
+          # the bonds as they are.
+          next unless wedge_indexes.length == 1
+
+          neighbours = bond_neighbours(centre, bonds)
+          next unless [3, 4].include?(neighbours.length)
+
+          bond = bonds[wedge_indexes.first]
+          reading = wedge_reading(atoms, centre, bond, neighbours)
+          next unless reading.is_a?(Integer)
+
+          record_hand!(atoms[centre], neighbours, reading, bond_order_sum(centre, bonds))
+          bonds[wedge_indexes.first] = bond.merge(kind: :single)
+        end
+      end
+
+      # The wedge bond indexes each atom carries as the narrow end, in
+      # bond order.
+      def wedges_by_centre(bonds)
+        centres = Hash.new { |hash, key| hash[key] = [] }
+        bonds.each_index do |index|
+          bond = bonds[index]
+          centres[bond[:from]] << index if %i[wedge hash].include?(bond[:kind])
+        end
+        centres
+      end
+
+      # The [FlatParity] reading of the centre's drawing: the wedge's
+      # target lifts, every other ligand in the plane.
+      def wedge_reading(atoms, centre, bond, neighbours)
+        cx = atoms[centre].x2
+        cy = atoms[centre].y2
+        ligands = neighbours.map do |neighbour|
+          [atoms[neighbour].x2 - cx, atoms[neighbour].y2 - cy]
+        end
+        lifts = neighbours.map do |neighbour|
+          if neighbour == bond[:to]
+            bond[:kind] == :wedge ? :up : :down
+          else
+            :plane
+          end
+        end
+        FlatParity.parity(ligands, lifts)
+      end
+
+      # The reader's parity numbering in the model's marks: over four
+      # drawn ligands TH1 reads odd; over three the other way round,
+      # the reader inverting once for the hydrogen it appends — the
+      # writer's own relation, so a recording reads back as written.
+      def record_hand!(atom, neighbours, reading, valence_sum)
+        four = neighbours.length == 4
+        wanted = four ? 1 : 2
+        atom.chirality = reading == wanted ? 'TH1' : 'TH2'
+        atom.ligand_order = neighbours
+        return if four || !atom.hydrogens.nil?
+
+        # A three-ligand centre's fourth ligand is its implicit
+        # hydrogen when the element's valence leaves room; a
+        # lone-pair centre keeps none.
+        count = Perception.implicit_hydrogens(atom, valence_sum)
+        atom.hydrogens = count if count.is_a?(Integer) && count.positive?
+      end
+
+      # The centre's neighbours in the bond block's order.
+      def bond_neighbours(centre, bonds)
+        bonds.each_with_object([]) do |bond, acc|
+          other = if bond[:from] == centre
+                    bond[:to]
+                  elsif bond[:to] == centre
+                    bond[:from]
+                  end
+          acc << other if other && !acc.include?(other)
+        end
+      end
+
+      def touches_aromatic?(index, bonds)
+        bonds.any? do |bond|
+          bond[:kind] == :aromatic && (bond[:from] == index || bond[:to] == index)
+        end
+      end
+
+      def bond_order_sum(centre, bonds)
+        bonds.sum do |bond|
+          next 0 unless bond[:from] == centre || bond[:to] == centre
+
+          Perception::BOND_ORDER.fetch(bond[:kind], 1)
+        end
       end
 
       def atoms_count

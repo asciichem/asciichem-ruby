@@ -38,6 +38,36 @@ RSpec.describe 'SMILES stereo (L3 slice 1)' do
       expect(AsciiChem::Smiles::Writer.new(l).write)
         .not_to eq(AsciiChem::Smiles::Writer.new(d).write)
     end
+
+    it 'reads a first-atom mark looking down its written hydrogen' do
+      # RDKit: [C@H](Cl)(F)C is Cl[C@@H](F)C — a centre that starts
+      # its component carries the opposite mark to its mid-chain
+      # spelling. The parser normalises the mark into the model
+      # convention and the writer returns it: the first form below is
+      # the hand of N[C@@H](C)C(=O)O, the second that of N[C@H](C)C(=O)O.
+      expect(smiles.parse('[C@H](N)(C)C(=O)O').nodes.first.to_smiles)
+        .to eq('[C@@H](C)(N)C(=O)O')
+      expect(smiles.parse('[C@@H](N)(C)C(=O)O').nodes.first.to_smiles)
+        .to eq('[C@H](C)(N)C(=O)O')
+    end
+
+    it 'keeps the four-ligand first-atom mark unflipped' do
+      expect(smiles.parse('[C@](N)(O)(C)C(=O)').nodes.first.to_smiles)
+        .to eq('[C@](C)(N)(O)C=O')
+      expect(smiles.parse('[C@@](N)(O)(C)C(=O)').nodes.first.to_smiles)
+        .to eq('[C@@](C)(N)(O)C=O')
+    end
+
+    it 'flips the mark exactly once for an odd written order' do
+      # [C@H](F)(Cl)Br and [C@@H](Cl)(F)Br are one hand (RDKit reads
+      # both as S). A TH2 mark written in an odd permutation of the
+      # reference order used to keep '@@' — the rule is an exclusive
+      # flip, not a disjunction — and wrote the enantiomer.
+      expect(smiles.parse('[C@H](F)(Cl)Br').nodes.first.to_smiles)
+        .to eq('[C@@H](Cl)(F)Br')
+      expect(smiles.parse('[C@H](Cl)(F)Br').nodes.first.to_smiles)
+        .to eq('[C@H](Cl)(F)Br')
+    end
   end
 
   describe 'directional bonds (E/Z)' do

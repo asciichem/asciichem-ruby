@@ -185,7 +185,28 @@ module AsciiChem
             inversions += 1 if reference.index(item) > reference.index(later)
           end
         end
-        chirality == 'TH2' || inversions.odd? ? '@@' : '@'
+        # TH2 reads '@@' in the reference order and TH1 '@'; an odd
+        # permutation between the written and reference orders flips
+        # the mark, so the two invert INCLUSIVELY — combining them
+        # with a plain disjunction mirrored every TH2 centre the
+        # writer had to reorder.
+        token = (chirality == 'TH2') ^ inversions.odd? ? '@@' : '@'
+        # The written centre starts the component with its hydrogen in
+        # the brackets: the reader takes that mark looking down the
+        # hydrogen's bond, the parser's first-atom rule in reverse.
+        return flip_token(token) if starts_component_with_written_hydrogen?(index)
+
+        token
+      end
+
+      def starts_component_with_written_hydrogen?(index)
+        return false unless index.zero?
+
+        @atoms[index].hydrogens.to_i.positive? && @written_order[index].length == 3
+      end
+
+      def flip_token(token)
+        token == '@' ? '@@' : '@'
       end
 
       # Post-order subtree sizes within the DFS tree.

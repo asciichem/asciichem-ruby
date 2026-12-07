@@ -109,4 +109,24 @@ RSpec.describe "InChI stereo layers (L3 slice 6)" do
     expect(AsciiChem::Inchi.identity_for(left, engine: engine).inchi)
       .not_to eq(AsciiChem::Inchi.identity_for(right, engine: engine).inchi)
   end
+
+  it "reads a first-atom mark and its mid-chain spelling as one hand" do
+    bin = ENV.fetch("ASCIICHEM_INCHI_BIN", nil)
+    skip "set ASCIICHEM_INCHI_BIN to run the real-binary stereo check" unless bin
+
+    engine = AsciiChem::Inchi::BinaryEngine.new(bin: bin)
+    identity = lambda do |source|
+      AsciiChem::Inchi.identity_for(AsciiChem.parse_smiles(source).nodes.first,
+                                    engine: engine).inchi
+    end
+    # RDKit: `[C@H](Cl)(F)C` is `Cl[C@@H](F)C`; PubChem's
+    # (S)-bromochlorofluoromethane is `[C@H](F)(Cl)Br`
+    # (`InChI=1S/CHBrClF/c2-1(3)4/h1H/t1-/m1/s1`).
+    expect(identity.call("[C@H](N)(C)C(=O)O"))
+      .to eq(identity.call("N[C@@H](C)C(=O)O"))
+    expect(identity.call("[C@@H](N)(C)C(=O)O"))
+      .to eq(identity.call("N[C@H](C)C(=O)O"))
+    expect(identity.call("[C@H](F)(Cl)Br"))
+      .to eq("InChI=1S/CHBrClF/c2-1(3)4/h1H/t1-/m1/s1")
+  end
 end
