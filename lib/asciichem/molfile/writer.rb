@@ -475,6 +475,25 @@ module AsciiChem
       # deterministic 2D layout (same walk order as the graph).
       # Materialized H atoms sit offset from their carrier (stacked
       # when several), since no layout position exists for them.
+      # The elkrb backend's coordinates over the original atoms, per
+      # component for a pooled formula (cascading left to right);
+      # padded to the augmented atom count (the materialized
+      # hydrogens take the carrier branch and never index it).
+      def elkrb_stereo_positions
+        nodes = @molecule.is_a?(Model::Formula) ? @molecule.nodes.grep(Model::Molecule) : [@molecule]
+        positions = []
+        offset_x = 0.0
+        nodes.each do |molecule|
+          laid = AsciiChem::Layout.layout(molecule).atoms
+          next if laid.empty?
+
+          positions.concat(laid.map { |atom| [atom.x + offset_x, atom.y] })
+          offset_x += laid.map(&:x).max + 1.5
+        end
+        positions.concat(Array.new(@atoms.length - positions.length, [0.0, 0.0])) if positions.length < @atoms.length
+        positions
+      end
+
       # Each dot component lays out on its own canvas and the
       # components cascade left to right a bond length apart (the
       # elkrb backend is per-molecule; the pooled atoms share one
@@ -517,6 +536,20 @@ module AsciiChem
       # base), the marked centres' ligand triangles layered on. nil
       # when the molecule is achiral — the elkrb layout stands.
       def synthesize_stereo(atoms, edges)
+        synthesize_axis_stereo(atoms, edges)
+        return unless @layout == :elkrb
+
+        # The elkrb base: the wedge reader reads over the backend's
+        # own coordinates (the breadth17 recordings). The axis
+        # synthesis above still built the ligand ownership the repair
+        # consults — it placed nothing into the positions now.
+        @synthesis_positions = elkrb_stereo_positions
+      end
+
+      # The string-order stereo construction: the axis positions, the
+      # marked centres' ligand triangles, and the ligand ownership the
+      # repair consults.
+      def synthesize_axis_stereo(atoms, edges)
         centers = atoms.each_index.select do |index|
           CHIRALITY_MARKS.include?(atoms[index].chirality)
         end

@@ -147,6 +147,20 @@ RSpec.describe AsciiChem::Molfile do
       expect(written.lines[4]).to match(/\A\s+-?\d+\.\d{4}/)
     end
 
+    it "draws a polycycle differently over the elkrb base" do
+      # The elkrb base de-crowds the string-order axis's fused rings —
+      # the fused-polycycle drawings that record (breadth17).
+      molecule = AsciiChem.parse_smiles("C[C@]12CC[C@H]3[C@@H](CC[C@]4(C3=CC=C4C)C)[C@@H]1CC[C@@H]2O").nodes.first
+      expect(described_class.write(molecule, layout: :elkrb))
+        .not_to eq(described_class.write(molecule, layout: true))
+    end
+
+    it "draws a simple chain identically over both bases" do
+      molecule = AsciiChem.parse_smiles("CCCCCC").nodes.first
+      expect(described_class.write(molecule, layout: :elkrb))
+        .to eq(described_class.write(molecule, layout: true))
+    end
+
     it "raises for formula-only molecules" do
       expect { described_class.write(AsciiChem.parse("H_2O").nodes.first) }
         .to raise_error(AsciiChem::ParseError, /not a structure/i)
