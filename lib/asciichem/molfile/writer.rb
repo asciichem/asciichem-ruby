@@ -113,16 +113,19 @@ module AsciiChem
       # file (the reference InChI reads the fragments as the formula's
       # components).
       def pooled_structure
-        molecules = if @molecule.is_a?(Model::Formula)
-                      @molecule.nodes.grep(Model::Molecule)
-                    else
-                      [@molecule]
-                    end
-        @pooled_components = molecules.length > 1
+        nodes = if @molecule.is_a?(Model::Formula)
+                  @molecule.nodes
+                else
+                  [@molecule]
+                end
+        @pooled_components = nodes.length > 1
         atoms = []
         edges = []
-        molecules.each do |molecule|
-          component_atoms, component_edges = Structure::Graph.build!(molecule)
+        nodes.each do |node|
+          # A bare Atom node (the model allows a formula over loose
+          # atoms) wraps into the container Graph.build! walks.
+          container = node.is_a?(Model::Atom) ? Model::Formula.new(nodes: [node]) : node
+          component_atoms, component_edges = Structure::Graph.build!(container)
           raise ParseError, "molecule has no bonds — a formula is not a structure" if component_edges.empty? && component_atoms.length > 1
 
           offset = atoms.length
