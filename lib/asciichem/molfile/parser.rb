@@ -51,9 +51,24 @@ module AsciiChem
           atoms[bond[:to]].aromatic = true
         end
 
-        Model::Molecule.new(
-          nodes: Structure::Linearizer.new(atoms: atoms, edges: adjacency_to_edges(adjacency)).nodes
-        )
+        # A multi-component file's disconnected fragments split into
+        # the formula's dot components (one Molecule each, like the
+        # SMILES reader's); a single-fragment file keeps the file's own
+        # atom order — the Linearizer's input every consumer pins.
+        fragments = connected_fragments(atoms, adjacency)
+        if fragments.length == 1
+          Model::Molecule.new(
+            nodes: Structure::Linearizer.new(atoms: atoms, edges: adjacency_to_edges(adjacency)).nodes
+          )
+        else
+          molecules = fragments.map do |fragment_atoms, fragment_adjacency|
+            Model::Molecule.new(
+              nodes: Structure::Linearizer.new(atoms: fragment_atoms,
+                                               edges: adjacency_to_edges(fragment_adjacency)).nodes
+            )
+          end
+          Model::Formula.new(nodes: molecules)
+        end
       end
 
       private
@@ -306,6 +321,43 @@ module AsciiChem
           neighbors.each { |to, kind| edges << Structure::Graph::Edge.new(from: index, to: to, kind: kind) if to > index }
         end
         edges
+      end
+
+      # The disconnected fragments of the atom block, each with its own
+      # (atom, adjacency) sub-block: a breadth-first walk per unvisited
+      # atom collects the fragment's atoms and the bonds inside it.
+      def connected_fragments(atoms, adjacency)
+        fragments = []
+        visited = Array.new(atoms.length, false)
+        atoms.each_index do |seed|
+          next if visited[seed]
+
+          fragment_atoms = []
+          index_map = {}
+          fragment_adjacency = Array.new(atoms.length) { {} }
+          queue = [seed]
+          visited[seed] = true
+          until queue.empty?
+            atom = queue.shift
+            index_map[atom] = fragment_atoms.length
+            fragment_atoms << atoms[atom]
+            adjacency[atom].each do |to, _|
+              next if visited[to]
+
+              visited[to] = true
+              queue << to
+            end
+          end
+          fragment_order = index_map.keys
+          fragment_adjacency = Array.new(fragment_atoms.length) { {} }
+          fragment_order.each do |atom|
+            adjacency[atom].each do |to, kind|
+              fragment_adjacency[index_map[atom]][index_map[to]] = kind
+            end
+          end
+          fragments << [fragment_atoms, fragment_adjacency]
+        end
+        fragments
       end
     end
   end
