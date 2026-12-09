@@ -10,6 +10,7 @@ env:
   # one line deliberately with each corpus release (the tag carries
   # what changed).
   CORPUS_REF: v0.33.0
+  INCHI_TESTS_REF: v0.3.71
   # The native InChI engine behind the identity postures — the same
   # pinned-tag build the chemomer gem's own CI runs (the NativeEngine
   # drives the engine through its C ABI; no engine code is vendored).
@@ -65,10 +66,17 @@ jobs:
           repository: asciichem/asciichem-tests
           ref: ${{ env.CORPUS_REF }}
           path: .asciichem-tests
-      - name: Point the suite at the corpus and record its version
+      - name: Clone the identity corpus (inchi-tests)
+        uses: actions/checkout@v7
+        with:
+          repository: chemomer/inchi-tests
+          ref: ${{ env.INCHI_TESTS_REF }}
+          path: .inchi-tests
+      - name: Point the suite at the corpora and record their versions
         run: |
           echo "ASCIICHEM_CORPUS=$(pwd)/.asciichem-tests/corpus/fixtures" >> "$GITHUB_ENV"
           echo "ASCIICHEM_CORPUS_VERSION=${{ env.CORPUS_REF }}" >> "$GITHUB_ENV"
+          echo "ASCIICHEM_INCHI_TESTS=$(pwd)/.inchi-tests" >> "$GITHUB_ENV"
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
