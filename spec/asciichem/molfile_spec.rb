@@ -152,6 +152,60 @@ RSpec.describe AsciiChem::Molfile do
         .to raise_error(AsciiChem::ParseError, /not a structure/i)
     end
 
+    it "pools a formula's dot components into one molfile" do
+      # The V2000 way to carry disconnected components in one file: the
+      # components' atom/bond blocks concatenate with index offsets, the
+      # property-line indexes offset with them (the acetate's charge at
+      # 4, the sodium's at 5), and each component keeps its own layout
+      # (cascading left to right). The reference InChI reads the
+      # fragments as the formula's components — the salts/solvates the
+      # breadth harvest could never record before this.
+      formula = AsciiChem.parse_smiles("CC(=O)[O-].[Na+]")
+      written = described_class.write(formula)
+      counts = written.lines[3]
+      expect(counts).to eq("#{counts_line(5, 3)}\n")
+      expect(written.lines[4, 5].map { |line| line[31, 3].strip })
+        .to eq(%w[C C O O Na])
+      expect(written).to include("M  CHG  2   4  -1   5   1")
+      # Each component lays on its own canvas: the sodium sits past
+      # the acetate's rightmost atom.
+      sodium_x = written.lines[8][0, 10].to_f
+      organic_max_x = written.lines[4, 4].map { |line| line[0, 10].to_f }.max
+      expect(sodium_x).to be > organic_max_x
+    end
+
+    it "pools a bond-free ion pair (single-atom components)" do
+      # [Na+].[Cl-]: both components are single atoms with no bonds —
+      # the no-bond guard applies per component, not to the pool.
+      formula = AsciiChem.parse_smiles("[Na+].[Cl-]")
+      written = described_class.write(formula)
+      counts = written.lines[3]
+      expect(counts).to eq("#{counts_line(2, 0)}\n")
+      expect(written).to include("M  CHG  2   1   1   2  -1")
+    end
+
+    it "reads a multi-component molfile's fragments as dot components" do
+      # The fragments split the way the SMILES reader splits dot
+      # components: one Molecule each, under a Formula. The round trip
+      # re-writes the same file.
+      formula = AsciiChem.parse_smiles("CC(=O)[O-].[Na+]")
+      text = described_class.write(formula)
+      restored = described_class.parse(text)
+      expect(restored).to be_a(AsciiChem::Model::Formula)
+      expect(restored.nodes.length).to eq(2)
+      acetate, sodium = restored.nodes.map { |molecule| AsciiChem::Structure::Graph.build!(molecule) }
+      expect(acetate.first.map(&:element)).to eq(%w[C C O O])
+      expect(acetate.first[3].charge).to eq("-")
+      expect(sodium.first.map(&:element)).to eq(%w[Na])
+      expect(sodium.first[0].charge).to eq("+")
+      # The re-write pools the split fragments back; the atom order
+      # within a fragment follows the Linearizer (the model's own
+      # walk), so the byte comparison is per component.
+      rewritten = described_class.write(restored)
+      expect(rewritten.lines[3]).to eq(text.lines[3])
+      expect(rewritten).to include("M  CHG  2   4  -1   5   1")
+    end
+
     it "materializes aromatic bracket hydrogens as explicit H atoms" do
       # The V2000 H-count column is oracle-ignored and the valence
       # derivation does not hand aromatic atoms their H, so a pyrrole's

@@ -45,8 +45,10 @@ module AsciiChem
       end
 
       def write
-        @atoms, @edges = Structure::Graph.build!(@molecule)
-        raise ParseError, "molecule has no bonds — a formula is not a structure" if @edges.empty? && @atoms.length > 1
+        @atoms, @edges = pooled_structure
+        unless @pooled_components
+          raise ParseError, "molecule has no bonds — a formula is not a structure" if @edges.empty? && @atoms.length > 1
+        end
 
         materialize_aromatic_hydrogens
         atoms = @atoms
@@ -104,6 +106,36 @@ module AsciiChem
       end
 
       private
+
+      # The atoms and edges the file carries: a single molecule's own,
+      # or a formula's dot components pooled into one block with index
+      # offsets — the V2000 way to carry disconnected components in one
+      # file (the reference InChI reads the fragments as the formula's
+      # components).
+      def pooled_structure
+        molecules = if @molecule.is_a?(Model::Formula)
+                      @molecule.nodes.grep(Model::Molecule)
+                    else
+                      [@molecule]
+                    end
+        @pooled_components = molecules.length > 1
+        atoms = []
+        edges = []
+        molecules.each do |molecule|
+          component_atoms, component_edges = Structure::Graph.build!(molecule)
+          raise ParseError, "molecule has no bonds — a formula is not a structure" if component_edges.empty? && component_atoms.length > 1
+
+          offset = atoms.length
+          atoms.concat(component_atoms)
+          component_edges.each do |edge|
+            edges << Structure::Graph::Edge.new(from: edge.from + offset,
+                                                to: edge.to + offset,
+                                                kind: edge.kind,
+                                                direction: edge.direction)
+          end
+        end
+        [atoms, edges]
+      end
 
       # Directional bonds draw the E/Z layer: a direction rides a
       # single bond adjacent to a double bond, and the substituent's
@@ -440,6 +472,24 @@ module AsciiChem
       # deterministic 2D layout (same walk order as the graph).
       # Materialized H atoms sit offset from their carrier (stacked
       # when several), since no layout position exists for them.
+      # Each dot component lays out on its own canvas and the
+      # components cascade left to right a bond length apart (the
+      # elkrb backend is per-molecule; the pooled atoms share one
+      # file).
+      def pooled_layout_positions
+        placed = Struct.new(:x, :y)
+        result = []
+        offset_x = 0.0
+        @molecule.nodes.grep(Model::Molecule).each do |molecule|
+          laid = AsciiChem::Layout.layout(molecule).atoms
+          next if laid.empty?
+
+          result.concat(laid.map { |atom| placed.new(atom.x + offset_x, atom.y) })
+          offset_x += laid.map(&:x).max + 1.5
+        end
+        result
+      end
+
       def coordinates(atom, index, _atoms)
         if (carrier = @h_carriers[index])
           x, y = coordinates(@atoms[carrier[0]], carrier[0], _atoms)
@@ -450,7 +500,11 @@ module AsciiChem
 
         return [0.0, 0.0] unless @layout
 
-        @layout_positions ||= AsciiChem::Layout.layout(@molecule).atoms
+        @layout_positions ||= if @pooled_components
+                                pooled_layout_positions
+                              else
+                                AsciiChem::Layout.layout(@molecule).atoms
+                              end
         placed = @layout_positions[index]
         placed ? [placed.x, placed.y] : [0.0, 0.0]
       end
