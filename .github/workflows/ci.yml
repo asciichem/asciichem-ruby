@@ -9,13 +9,13 @@ env:
   # Hermetic CI: the corpus ref is pinned, never floating. Bump this
   # one line deliberately with each corpus release (the tag carries
   # what changed).
-  CORPUS_REF: v0.33.0
+  CORPUS_REF: v0.34.0
   INCHI_TESTS_REF: v0.3.72
   # The native InChI engine behind the identity postures — the same
   # pinned-tag build the chemomer gem's own CI runs (the NativeEngine
   # drives the engine through its C ABI; no engine code is vendored).
   # Bump deliberately with each engine ride.
-  ENGINE_REF: v1.1.14
+  ENGINE_REF: v1.1.15
 
 jobs:
   test:
