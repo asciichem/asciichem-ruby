@@ -438,6 +438,28 @@ RSpec.describe 'Structure::Graph.build! (structure writers)' do
       expect(side_of_axis(molfile, 1, 2, 0) * side_of_axis(molfile, 1, 2, 3)).to be_positive
     end
 
+    describe "the crossed-bond code on unmarked double bonds" do
+      def stereo_codes(smiles)
+        molfile = AsciiChem::Molfile.write(AsciiChem.parse_smiles(smiles).nodes.first, layout: true)
+        lines = molfile.lines
+        atom_count = lines[3][0, 3].to_i
+        bond_count = lines[3][3, 3].to_i
+        lines[4 + atom_count, bond_count].map { |line| line[9, 3].to_i }
+      end
+
+      it "crosses an unmarked stereogenic double bond (the SMILES said nothing)" do
+        # The record's identifier carries no /b for an unmarked bond;
+        # a real-angle drawing would define one and the oracle would
+        # read a phantom layer (the breadth16-18 triage's dominant
+        # class). The crossed code states the undefined-ness instead.
+        expect(stereo_codes("CC=C(CO)C(=O)O").max).to eq(3)
+      end
+
+      it "leaves a direction-marked double bond to its drawn side" do
+        expect(stereo_codes("C/C=C/C")).to eq([0, 0, 0])
+      end
+    end
+
     it "draws F/C=C/F trans and F/C=C\\F cis" do
       trans = written("F/C=C/F")
       expect(side_of_axis(trans, 1, 2, 0) * side_of_axis(trans, 1, 2, 3)).to be_negative

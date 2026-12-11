@@ -33,6 +33,14 @@ module AsciiChem
         wedge: 1, hash: 1
       }.freeze
       BOND_STEREO = { wedge: 1, hash: 6 }.freeze
+      # The crossed double bond (V2000 stereo 3, "either"): an UNMARKED
+      # stereogenic double bond must not carry a drawn side — the
+      # SMILES said nothing about it, the record's identifier has no
+      # /b, and a real-angle drawing (the elkrb base, a branch off the
+      # string-order axis) would DEFINE the bond and the oracle would
+      # read a phantom /b. The code states the undefined-ness the
+      # CTfile way.
+      CROSS_BOND = 3
       CHIRALITY_MARKS = %w[TH1 TH2].freeze
       # The property block's entries ride eight to a line, the format's
       # limit: the reference InChI reads none of a longer isotope line.
@@ -65,6 +73,7 @@ module AsciiChem
         # again — the atom lines are written after both.
         @synthesis_positions = coords if @synthesis_positions
         wedges = assign_wedges(atoms, edges)
+        crossed = crossed_double_bonds(edges)
         coords = @synthesis_positions if @synthesis_positions
 
         lines = []
@@ -95,6 +104,7 @@ module AsciiChem
           if (wedge = wedges[edge.object_id])
             from, to, stereo = wedge
           end
+          stereo = CROSS_BOND if edge.kind == :double && crossed.include?(edge.object_id)
           lines << format("%3d%3d%3d%3d  0  0  0  0  0  0  0",
                           from + 1, to + 1, type, stereo)
         end
@@ -138,6 +148,27 @@ module AsciiChem
           end
         end
         [atoms, edges]
+      end
+
+      # The unmarked double bonds, as edge object ids: a double bond
+      # none of whose adjacent single bonds carries a direction mark.
+      # A mark defines the bond's drawn side (the E/Z layer places the
+      # substituent); without one the bond is UNDEFINED and the
+      # crossed code states it — geometry never defines an unmarked
+      # bond, whatever base the drawing used. The code is redundant
+      # on a bond with no side to specify (a carbonyl) and harmless
+      # there: the reference ignores "either" on a non-stereogenic
+      # bond, and every recorded tranche reproduces with the crossings
+      # in place (the 6,364 rows of breadth10/11 among them).
+      def crossed_double_bonds(edges)
+        marked_atoms = edges.select { |edge| edge.kind != :double && edge.direction }
+                            .flat_map { |edge| [edge.from, edge.to] }
+        edges.each_with_object([]) do |edge, crossed|
+          next unless edge.kind == :double
+          next if marked_atoms.include?(edge.from) || marked_atoms.include?(edge.to)
+
+          crossed << edge.object_id
+        end
       end
 
       # Directional bonds draw the E/Z layer: a direction rides a
