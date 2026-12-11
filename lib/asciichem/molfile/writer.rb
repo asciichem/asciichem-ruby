@@ -131,6 +131,13 @@ module AsciiChem
         @pooled_components = nodes.length > 1
         atoms = []
         edges = []
+        # Each atom's component offset: the SMILES parser numbers
+        # `Atom#ligand_order` within its own molecule, while the pooled
+        # neighbors speak global indices — the delta lookup translates
+        # through this map, or every component after the first silently
+        # loses its ring-closure reordering parity (the multi-component
+        # macrolide mirrors).
+        @ligand_offsets = []
         nodes.each do |node|
           # A bare Atom node (the model allows a formula over loose
           # atoms) wraps into the container Graph.build! walks.
@@ -140,6 +147,7 @@ module AsciiChem
 
           offset = atoms.length
           atoms.concat(component_atoms)
+          component_atoms.each { @ligand_offsets << offset }
           component_edges.each do |edge|
             edges << Structure::Graph::Edge.new(from: edge.from + offset,
                                                 to: edge.to + offset,
@@ -351,7 +359,8 @@ module AsciiChem
                        else
                          four ? 2 : 1
                        end
-            required = 3 - required if order_delta_for(atoms[index], neighbors) == 1
+            offset = @ligand_offsets ? @ligand_offsets[index] : 0
+            required = 3 - required if order_delta_for(atoms[index], neighbors, offset) == 1
             candidates.each do |wedge_index, target|
               # Two ligands on one ray leave the reading to the reader's
               # tie order — no candidate of such a drawing is trusted,
@@ -430,13 +439,14 @@ module AsciiChem
       # order (Atom#ligand_order) and the bond order the construction
       # realizes; 0 when the model carries no semantic order (every
       # non-SMILES path — the identity convention) or the two orders
-      # agree.
-      def order_delta_for(atom, neighbors)
+      # agree. The semantic order is component-local: the lookup
+      # translates through the atom's pooled offset.
+      def order_delta_for(atom, neighbors, offset = 0)
         semantic = atom.ligand_order
         return 0 unless semantic
 
         positions = neighbors.filter_map do |ligand|
-          semantic.index(ligand)
+          semantic.index(ligand - offset)
         end
         return 0 if positions.length != neighbors.length || positions.uniq.length != neighbors.length
 
