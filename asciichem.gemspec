@@ -37,7 +37,7 @@ Gem::Specification.new do |spec|
   # (pessimistic ~>); raise them only with a full-suite run.
   spec.add_dependency "chemicalml", "~> 0.4"
   spec.add_dependency "elkrb", "~> 2.0"
-  spec.add_dependency "lutaml-model", "~> 0.8"
+  spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "mml", "~> 2.3"
   spec.add_dependency "moxml", "~> 0.6.1"
   spec.add_dependency "parsanol", "~> 1.7"
