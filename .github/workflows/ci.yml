@@ -10,7 +10,7 @@ env:
   # one line deliberately with each corpus release (the tag carries
   # what changed).
   CORPUS_REF: v0.34.0
-  INCHI_TESTS_REF: v0.3.77
+  INCHI_TESTS_REF: v0.3.76
   # The native InChI engine behind the identity postures — the same
   # pinned-tag build the chemomer gem's own CI runs (the NativeEngine
   # drives the engine through its C ABI; no engine code is vendored).
