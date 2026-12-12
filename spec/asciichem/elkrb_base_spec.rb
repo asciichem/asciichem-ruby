@@ -27,18 +27,10 @@ RSpec.describe 'elkrb stereo base (layout: :elkrb)' do
 
     rows = JSON.parse(File.read(fixture))
     expect(rows).not_to be_empty
-    # The crossed-bond change (an unmarked double bond states its
-    # undefined E/Z, V2000 stereo 3) moved two recordings: their
-    # recording-time elkrb geometry read one unmarked bond SILENT
-    # (collinear substituents — the reference omits it), where the
-    # crossed code states explicit UNKNOWN (`?` in /b) for a stereo
-    # candidate. Their recorded bytes and identifiers are untouched
-    # (the corpus gates read those); the redraw divergence is the
-    # documented residual — the undefined-geometry drawing decode.
-    known_crossing_divergence = %w[
-      identity/breadth17-4
-      identity/breadth17-9
-    ].freeze
+    # The two former crossing divergences (breadth17-4/9) were a chemomer
+    # perception bug (phantom `?` on crossed terminal vinyls, chemomer#204,
+    # released 1.1.18), not a drawing divergence — the writer now
+    # reproduces all 43 identifiers on the elkrb base.
     mismatches = rows.filter_map do |row|
       molecule = AsciiChem.parse_smiles(row.fetch('smiles')).nodes.first
       written = AsciiChem::Molfile.write(molecule, layout: :elkrb)
@@ -47,7 +39,7 @@ RSpec.describe 'elkrb stereo base (layout: :elkrb)' do
 
       row.fetch('id')
     end
-    expect(mismatches).to eq(known_crossing_divergence)
+    expect(mismatches).to be_empty
   end
 
   it 'keeps the recorded-sample disagreement bounded on the elkrb base' do
