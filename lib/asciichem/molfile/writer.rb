@@ -282,7 +282,7 @@ module AsciiChem
         return wedge_bonds(atoms, edges) if @synthesis_positions.nil?
 
         wedges = nil
-        6.times do
+        12.times do
           wedges = wedge_bonds(atoms, edges)
           break if @unreadable.empty?
 
@@ -641,6 +641,29 @@ module AsciiChem
       # centre's bond length; false when it did, true when no reserved
       # ligand sits on a crowded ray, a straight line, or a bond too long
       # to read.
+      # The widest angular gap between a centre's ligand rays.
+      def largest_gap(radians, neighbors)
+        sorted = neighbors.map { |neighbor| radians[neighbor] }.sort
+        gaps = sorted.each_with_index.map do |angle, index|
+          after = sorted[(index + 1) % sorted.length]
+          after += 2.0 * Math::PI if index + 1 == sorted.length
+          after - angle
+        end
+        gaps.max || 0.0
+      end
+
+      def widest_gap_placement(neighbors, victim, radians, distance)
+        others = neighbors.reject { |neighbor| neighbor == victim }
+                          .sort_by { |neighbor| radians[neighbor] }
+        gaps = others.each_with_index.map do |neighbor, slot|
+          after = radians[others[(slot + 1) % others.length]]
+          after += 2.0 * Math::PI if slot + 1 == others.length
+          [after - radians[neighbor], radians[neighbor]]
+        end
+        gap, start = gaps.max_by(&:first)
+        [start + (gap / 2.0), distance.call(victim)]
+      end
+
       def turn_reserved_apart(positions, neighbors, centers, owner, center)
         cx, cy = positions[center]
         radians = neighbors.to_h do |neighbor|
@@ -658,37 +681,54 @@ module AsciiChem
             other != neighbor && separation.call(neighbor, other) < 25.0 * Math::PI / 180.0
           end
         end
-        victim = (crowded + straight.select do |neighbor|
+        candidates = (crowded + straight.select do |neighbor|
           neighbors.any? do |other|
             other != neighbor && (separation.call(neighbor, other) - Math::PI).abs < 15.0 * Math::PI / 180.0
           end
-        end).max
+        end).sort.reverse
         distance = lambda do |neighbor|
           Math.hypot(positions[neighbor][0] - cx, positions[neighbor][1] - cy)
         end
-        if victim
-          others = neighbors.reject { |neighbor| neighbor == victim }
-                           .sort_by { |neighbor| radians[neighbor] }
-          widest = others.each_with_index.map do |neighbor, slot|
-            after = radians[others[(slot + 1) % others.length]]
-            after += 2.0 * Math::PI if slot + 1 == others.length
-            [after - radians[neighbor], radians[neighbor]]
-          end.max_by { |gap, _| gap }
-          gap, start = widest
-          angle = start + gap / 2.0
-          reach = distance.call(victim)
-        else
+        victim = nil
+        angle = nil
+        reach = nil
+        candidates.each do |candidate|
+          cand_angle, cand_reach = widest_gap_placement(neighbors, candidate, radians, distance)
+          dx = cx + (cand_reach * Math.cos(cand_angle)) - positions[candidate][0]
+          dy = cy + (cand_reach * Math.sin(cand_angle)) - positions[candidate][1]
+          next if Math.hypot(dx, dy) < 1.0e-3
+
+          victim = candidate
+          angle = cand_angle
+          reach = cand_reach
+          break
+        end
+        unless victim
           # A bond far longer than the centre's others fails the reader's
           # length-ratio gate (a ring closed across the string-order
           # axis): the far reserved ligand is drawn at the centre's own
-          # bond length, in the direction it already points.
-          victim = reserved.max_by { |neighbor| distance.call(neighbor) }
-          return true if victim.nil?
-
-          reach = neighbors.map { |neighbor| distance.call(neighbor) }.min
-          return true if distance.call(victim) < 30.0 * reach
-
-          angle = radians[victim]
+          # bond length, in the direction it already points. Checked
+          # before the bunched-arc rescue so a 40x bond is pulled in
+          # rather than swung at its full span.
+          far = reserved.max_by { |neighbor| distance.call(neighbor) }
+          min_reach = neighbors.map { |neighbor| distance.call(neighbor) }.min
+          if far && distance.call(far) >= 30.0 * min_reach
+            victim = far
+            reach = min_reach
+            angle = radians[victim]
+          elsif neighbors.length == 3 && reserved.any? && largest_gap(radians, neighbors) > 200.0 * Math::PI / 180.0
+            # The bunched-arc rescue: every ligand inside a narrow arc
+            # (the largest gap beyond 200°) reads flat — the parity lift
+            # sees the implicit hydrogen's slot and nothing to lean
+            # against, and the centre lands undefined whatever the wedge
+            # says (the steroid crowding: three ring-fused ligands in a
+            # 70° fan). Any reserved ligand moves into the widest gap,
+            # spreading the fan; its own centre rides the rigid cascade.
+            victim = reserved.max
+            angle, reach = widest_gap_placement(neighbors, victim, radians, distance)
+          else
+            return true
+          end
         end
         target = [cx + reach * Math.cos(angle), cy + reach * Math.sin(angle)]
         step = [target[0] - positions[victim][0], target[1] - positions[victim][1]]
