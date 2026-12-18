@@ -1,14 +1,8 @@
 # frozen_string_literal: true
 
-# relaton-bib 2 renamed the entry file (relaton_bib -> relaton/bib)
-# and reworked the namespace (RelatonBib -> Relaton::Bib). The
-# gemspec admits both major lines, so load whichever is resolved and
-# speak to it through RelatonApi below.
-begin
-  require 'relaton/bib'
-rescue LoadError
-  require 'relaton_bib'
-end
+# relaton 3.1 is the consolidated gem: its Relaton::Bib namespace
+# carries the typed lutaml-model bibliography models.
+require 'relaton/bib'
 
 module AsciiChem
   # Citation track (TODO.v2 08; TODO.impl 44): a bibitem is a function
@@ -163,89 +157,58 @@ module AsciiChem
       end
     end
 
-    # The relaton-bib version seam. Both major lines accept the same
-    # field hash (see Citation#fields) and serialize through their own
-    # API; the rest of the citation track stays version-agnostic.
-    # Adding a future major = one more module here (OCP).
+    # The relaton 3.1 API: Relaton::Bib::* typed models (lutaml-model).
+    # Date's XML <on> element maps to the Ruby `at` attribute;
+    # keywords carry their text in a nested vocab LocalizedString;
+    # links are source Uri entries serializing to <uri type="src">.
     module RelatonApi
       module_function
 
       def dataset_bibitem(fields)
-        (defined?(::Relaton::Bib) ? V2 : V1).build(fields)
+        Relaton::Bib::ItemData.new(
+          type: fields[:type],
+          title: [Relaton::Bib::Title.new(type: 'main', content: fields[:title])],
+          docidentifier: [docidentifier(fields[:docid])],
+          contributor: [contributor(fields[:publisher])],
+          date: [Relaton::Bib::Date.new(type: 'accessed', at: fields[:accessed_on])],
+          source: links(fields),
+          keyword: fields[:keywords].map { |text| keyword(text) },
+          note: notes(fields)
+        )
       end
 
       def to_xml(item)
         item.to_xml
       end
 
-      # relaton-bib 1: RelatonBib::* with hash-argument constructors.
-      module V1
-        module_function
-
-        def build(fields)
-          RelatonBib::BibliographicItem.new(
-            type: fields[:type],
-            title: [{ type: 'main', content: fields[:title] }],
-            docid: [RelatonBib::DocumentIdentifier.new(id: fields[:docid][:id],
-                                                       type: fields[:docid][:type])],
-            contributor: [{ entity: RelatonBib::Organization.new(name: fields[:publisher]),
-                            role: [{ type: 'publisher' }] }],
-            date: [{ type: 'accessed', on: fields[:accessed_on] }],
-            link: fields[:link] ? [{ type: 'src', content: fields[:link] }] : [],
-            keyword: fields[:keywords]
-          )
-        end
+      def links(fields)
+        fields[:link] ? [Relaton::Bib::Uri.new(type: 'src', content: fields[:link])] : []
       end
 
-      # relaton-bib 2: Relaton::Bib::* typed models (lutaml-model).
-      # Date's XML <on> element maps to the Ruby `at` attribute;
-      # keywords carry their text in a nested vocab LocalizedString;
-      # links are source Uri entries serializing to <uri type="src">.
-      module V2
-        module_function
+      # The provenance record as a bibliographic note (TODO.v2 item 3):
+      # retrieval source/version and the source's required attribution
+      # — licence terms must survive into the document.
+      def notes(fields)
+        fields[:notes].map { |text| Relaton::Bib::Note.new(type: 'provenance', content: text) }
+      end
 
-        def build(fields)
-          Relaton::Bib::ItemData.new(
-            type: fields[:type],
-            title: [Relaton::Bib::Title.new(type: 'main', content: fields[:title])],
-            docidentifier: [docidentifier(fields[:docid])],
-            contributor: [contributor(fields[:publisher])],
-            date: [Relaton::Bib::Date.new(type: 'accessed', at: fields[:accessed_on])],
-            source: links(fields),
-            keyword: fields[:keywords].map { |text| keyword(text) },
-            note: notes(fields)
-          )
-        end
+      def docidentifier(docid)
+        Relaton::Bib::Docidentifier.new(type: docid[:type], content: docid[:id])
+      end
 
-        def links(fields)
-          fields[:link] ? [Relaton::Bib::Uri.new(type: 'src', content: fields[:link])] : []
-        end
+      def contributor(publisher)
+        Relaton::Bib::Contributor.new(
+          organization: Relaton::Bib::Organization.new(
+            name: [Relaton::Bib::TypedLocalizedString.new(content: publisher)]
+          ),
+          role: [Relaton::Bib::Contributor::Role.new(type: 'publisher')]
+        )
+      end
 
-        # The provenance record as a bibliographic note (TODO.v2
-        # item 3): retrieval source/version and the source's required
-        # attribution — licence terms must survive into the document.
-        def notes(fields)
-          fields[:notes].map { |text| Relaton::Bib::Note.new(type: 'provenance', content: text) }
-        end
-
-        def docidentifier(docid)
-          Relaton::Bib::Docidentifier.new(type: docid[:type], content: docid[:id])
-        end
-
-        def contributor(publisher)
-          Relaton::Bib::Contributor.new(
-            organization: Relaton::Bib::Organization.new(
-              name: [Relaton::Bib::TypedLocalizedString.new(content: publisher)]
-            ),
-            role: [Relaton::Bib::Contributor::Role.new(type: 'publisher')]
-          )
-        end
-
-        def keyword(text)
-          Relaton::Bib::Keyword.new(
-            vocab: Relaton::Bib::LocalizedString.new(content: text)
-          )
-        end
+      def keyword(text)
+        Relaton::Bib::Keyword.new(
+          vocab: Relaton::Bib::LocalizedString.new(content: text)
+        )
       end
     end
     private_constant :RelatonApi
