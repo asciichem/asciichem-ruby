@@ -33,17 +33,13 @@ Gem::Specification.new do |spec|
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  # Floors are the versions the corpus suite validates against
-  # (pessimistic ~>); raise them only with a full-suite run.
   spec.add_dependency "chemicalml", "~> 0.4.4"
   spec.add_dependency "elkrb", "~> 2.0.2"
   spec.add_dependency "lutaml", "~> 0.12.15"
   spec.add_dependency "mml", "~> 2.4.12"
   spec.add_dependency "moxml", "~> 0.6.57"
   spec.add_dependency "parsanol", "~> 1.8.14"
-  spec.add_dependency "relaton-bib", "~> 2.1.9"
+  spec.add_dependency "relaton", "~> 3.1.57"
   spec.add_dependency "plurimath", "~> 0.12.17"
   spec.add_dependency "thor", "~> 1.5.0"
-
-  spec.add_development_dependency "json_schemer", "~> 2.5.0"
 end
