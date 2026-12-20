@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module AsciiChem
-  VERSION = "1.2.20.8"
+  VERSION = "1.2.20.9"
 end
