@@ -266,7 +266,18 @@ RSpec.describe AsciiChem::Cli do
       expect(out).to include('LFQSCWFLJHTTHZ-UHFFFAOYSA-N')
     end
 
+    it 'uses the native engine when one is available' do
+      unless AsciiChem::ChemomerLib.resolve
+        skip 'no native chemomer engine (CHEMOMER_LIB unset, chemomer gem absent)'
+      end
+
+      out = run('identity', '-i', 'CCO', '--from', 'smiles')
+      expect(out).to include('LFQSCWFLJHTTHZ-UHFFFAOYSA-N')
+    end
+
     it 'exits 5 with install guidance when no engine is available' do
+      skip 'a native chemomer engine is available' if AsciiChem::ChemomerLib.resolve
+
       expect { described_class.start(['identity', '-i', 'CCO', '--from', 'smiles']) }
         .to raise_error(SystemExit) { |e| expect(e.status).to eq(5) }
     end
