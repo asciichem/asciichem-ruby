@@ -16,13 +16,12 @@ module AsciiChem
     autoload :Identity, 'asciichem/inchi/identity'
     autoload :NativeEngine, 'asciichem/inchi/native_engine'
 
-    INSTALL_GUIDE = 'install the IUPAC InChI software ' \
-                    '(https://www.inchi-trust.org/downloads/) and set ' \
+    INSTALL_GUIDE = 'install the precompiled chemomer gem (gem install chemomer) ' \
+                    'and set AsciiChem::Inchi.engine = ' \
+                    'AsciiChem::Inchi::NativeEngine.new — or install the IUPAC ' \
+                    'InChI software (https://www.inchi-trust.org/downloads/) and set ' \
                     'AsciiChem::Inchi.engine = AsciiChem::Inchi::BinaryEngine.new ' \
-                    '(or pass bin: "path/to/inchi-1") — or, for the native ' \
-                    'Rust engine, build chemomer and set ' \
-                    'AsciiChem::Inchi.engine = AsciiChem::Inchi::NativeEngine.new ' \
-                    '(pointing CHEMOMER_LIB at the built cdylib)'
+                    '(or pass bin: "path/to/inchi-1")'
 
     class << self
       attr_accessor :engine

@@ -4,25 +4,25 @@ module AsciiChem
   module Inchi
     # Engine that drives the native chemomer engine (the Rust port)
     # through its C ABI. The library is a documented external
-    # artifact — nothing is vendored: build it once from the chemomer
-    # checkout (`cargo build --release`) and point CHEMOMER_LIB at
-    # the cdylib, the same opt-in shape as the BinaryEngine's
-    # ASCIICHEM_INCHI_BIN. The `ffi` gem loads lazily — the core gem
-    # stays dependency-free.
+    # artifact — nothing is vendored: the precompiled chemomer gem
+    # bundles the cdylib (`gem install chemomer`), or build it once
+    # from the chemomer checkout (`cargo build --release`) and point
+    # CHEMOMER_LIB at the cdylib, the same opt-in shape as the
+    # BinaryEngine's ASCIICHEM_INCHI_BIN. The `ffi` gem loads lazily —
+    # the core gem stays dependency-free.
     #
     #   AsciiChem::Inchi.engine = AsciiChem::Inchi::NativeEngine.new
     #   AsciiChem::Inchi.engine = AsciiChem::Inchi::NativeEngine.new(lib: "/path/libchemomer.dylib")
     class NativeEngine < Engine
-      DEFAULT_LIB = ENV.fetch('CHEMOMER_LIB', nil)
-
       attr_reader :lib
 
-      def initialize(lib: DEFAULT_LIB)
+      def initialize(lib: ChemomerLib.resolve)
         super()
         @lib = lib
         unless @lib
           raise AsciiChem::Error,
-                'chemomer native engine: set CHEMOMER_LIB to the built cdylib ' \
+                'chemomer native engine: install the precompiled chemomer gem ' \
+                '(gem install chemomer) or set CHEMOMER_LIB to a built cdylib ' \
                 '(cargo build --release in the chemomer checkout)'
         end
         return if File.readable?(@lib)

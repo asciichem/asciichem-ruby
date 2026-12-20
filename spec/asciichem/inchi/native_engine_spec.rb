@@ -23,6 +23,10 @@ RSpec.describe AsciiChem::Inchi::NativeEngine do
     let(:engine) { described_class.new(lib: lib) }
     let(:molecule) { AsciiChem.parse_smiles('CC(=O)O').nodes.first }
 
+    it 'resolves its default library from CHEMOMER_LIB' do
+      expect(described_class.new.lib).to eq(lib)
+    end
+
     it 'derives the recorded identity of acetic acid' do
       identity = engine.identity(molecule)
       expect(identity.inchi)

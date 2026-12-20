@@ -17,8 +17,9 @@ module AsciiChem
   #   RXNfile/RDfile text derives the five identity lines, and a
   #   RInChI string decodes back into its components. The transport
   #   is the chemomer cdylib through its C ABI
-  #   (`Rinchi::NativeEngine`, CHEMOMER_LIB) — the same opt-in
-  #   posture as the identity derivation's native engine.
+  #   (`Rinchi::NativeEngine` — CHEMOMER_LIB or the precompiled
+  #   chemomer gem) — the same opt-in posture as the identity
+  #   derivation's native engine.
   module Rinchi
     autoload :BinaryEngine, 'asciichem/rinchi/binary_engine'
     autoload :Identity, 'asciichem/rinchi/identity'
@@ -34,9 +35,10 @@ module AsciiChem
                     'AsciiChem::Rinchi::BinaryEngine.new ' \
                     '(or pass bin: "path/to/rinchi_cmdline")'
 
-    NATIVE_INSTALL_GUIDE = 'build the chemomer engine cdylib ' \
-                           '(cargo build --release in the chemomer ' \
-                           'checkout) and set CHEMOMER_LIB to its path'
+    NATIVE_INSTALL_GUIDE = 'install the precompiled chemomer gem ' \
+                           '(gem install chemomer) — the platform gems carry ' \
+                           'the engine cdylib — or set CHEMOMER_LIB to a ' \
+                           'built chemomer cdylib'
 
     class << self
       attr_accessor :engine

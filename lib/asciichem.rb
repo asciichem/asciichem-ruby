@@ -12,6 +12,7 @@ module AsciiChem
   autoload :Cli, "asciichem/cli"
   autoload :Citation, "asciichem/citation"
   autoload :Cml, "asciichem/cml"
+  autoload :ChemomerLib, "asciichem/chemomer_lib"
   autoload :Error, "asciichem/errors"
   autoload :ParseError, "asciichem/errors"
   autoload :FormatError, "asciichem/errors"
