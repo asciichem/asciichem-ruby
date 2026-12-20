@@ -189,7 +189,7 @@ module AsciiChem
         raise AsciiChem::Error, "identity derivation needs exactly one molecule, got #{molecules.length}"
       end
 
-      engine = options[:engine_bin] ? AsciiChem::Inchi::BinaryEngine.new(bin: options[:engine_bin]) : nil
+      engine = options[:engine_bin] ? AsciiChem::Inchi::BinaryEngine.new(bin: options[:engine_bin]) : native_engine
       derived = AsciiChem::Inchi.identity_for(molecules.first, engine: engine)
       puts derived.inchi
       puts derived.inchikey if derived.inchikey
@@ -205,6 +205,17 @@ module AsciiChem
       return $stdin.read if options[:input] == '-'
 
       options[:input]
+    end
+
+    # The native chemomer engine when one is resolvable (CHEMOMER_LIB or
+    # the precompiled chemomer gem) — picked up without flags; nil lets
+    # identity_for emit the install guidance.
+    def native_engine
+      return nil if AsciiChem::Inchi.engine
+
+      AsciiChem::Inchi::NativeEngine.new
+    rescue AsciiChem::Error
+      nil
     end
 
     # One ingestion point per input grammar (TODO.v2 09): every
