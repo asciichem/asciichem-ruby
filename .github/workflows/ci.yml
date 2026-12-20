@@ -91,3 +91,41 @@ jobs:
           lib=$(ls engine/target/release/libchemomer.dylib engine/target/release/libchemomer.so 2>/dev/null | head -1)
           echo "CHEMOMER_LIB=$PWD/$lib" >> "$GITHUB_ENV"
       - run: bundle exec rspec
+
+  # The installed-gem smoke: build the gem, install it into a clean
+  # GEM_HOME together with the precompiled chemomer gem (the platform
+  # gem carries the engine cdylib), and drive the user path: the
+  # library quickstart, the installed `asciichem` CLI, and the native
+  # engine resolving the gem-bundled cdylib with CHEMOMER_LIB unset.
+  installed-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Build the gem
+        run: gem build asciichem.gemspec
+      - name: Install the gem and the precompiled chemomer gem in a clean GEM_HOME
+        env:
+          GEM_HOME: ${{ runner.temp }}/gemhome
+          GEM_PATH: ${{ runner.temp }}/gemhome
+        run: |
+          gem install ./asciichem-*.gem --no-document
+          gem install chemomer --no-document
+      - name: Smoke the installed gem (library, CLI, native engine)
+        env:
+          GEM_HOME: ${{ runner.temp }}/gemhome
+          GEM_PATH: ${{ runner.temp }}/gemhome
+        run: |
+          ruby -e 'require "asciichem"; f = AsciiChem.parse("H_2O"); abort "text roundtrip" unless f.to_text == "H_2O"'
+          "$GEM_HOME/bin/asciichem" version | grep -q "^asciichem "
+          test "$("$GEM_HOME/bin/asciichem" convert -i "H_2O" -t text)" = "H_2O"
+          ruby -e '
+            require "asciichem"
+            abort "CHEMOMER_LIB must stay unset" if ENV["CHEMOMER_LIB"]
+            engine = AsciiChem::Inchi::NativeEngine.new
+            identity = engine.identity(AsciiChem.parse_smiles("CC(=O)O").nodes.first)
+            abort "wrong InChI: #{identity.inchi}" unless identity.inchi == "InChI=1S/C2H4O2/c1-2(3)4/h1H3,(H,3,4)"
+            puts "installed-gem smoke passed: #{identity.inchikey}"
+          '

@@ -6,9 +6,11 @@ module AsciiChem
     # surface (the RInChI layer, chemomer 1.1.0+) through its C ABI —
     # the same transport the identity derivation uses
     # (AsciiChem::Inchi::NativeEngine): a documented external artifact,
-    # nothing vendored — build the cdylib once from the chemomer
-    # checkout (`cargo build --release`) and point CHEMOMER_LIB at it.
-    # The `ffi` gem loads lazily — the core gem stays dependency-free.
+    # nothing vendored — the precompiled chemomer gem bundles the
+    # cdylib (`gem install chemomer`), or build it once from the
+    # chemomer checkout (`cargo build --release`) and point
+    # CHEMOMER_LIB at it. The `ffi` gem loads lazily — the core gem
+    # stays dependency-free.
     #
     #   AsciiChem::Rinchi.derive_from_rxnfile(rxnfile)   # CHEMOMER_LIB
     #   AsciiChem::Rinchi::NativeEngine.new(lib: "/path/libchemomer.dylib")
@@ -25,7 +27,7 @@ module AsciiChem
     # model API (the rs gate) can derive under the forced flag.
     class NativeEngine
       def self.default_lib
-        ENV.fetch('CHEMOMER_LIB', nil)
+        ChemomerLib.resolve
       end
 
       attr_reader :lib
@@ -35,7 +37,8 @@ module AsciiChem
         @lib = lib
         unless @lib
           raise AsciiChem::Error,
-                'chemomer native engine: set CHEMOMER_LIB to the built cdylib ' \
+                'chemomer native engine: install the precompiled chemomer gem ' \
+                '(gem install chemomer) or set CHEMOMER_LIB to a built cdylib ' \
                 '(cargo build --release in the chemomer checkout)'
         end
         return if File.readable?(@lib)
