@@ -76,8 +76,9 @@ AsciiChem::Linter.errors?(formula) # => true/false
 ----
 require "asciichem/inchi"
 
-# the native chemomer engine (byte-exact vs the IUPAC oracle;
-# CHEMOMER_LIB points at the built cdylib) or the IUPAC binary:
+# the native chemomer engine (`gem install chemomer` — the precompiled
+# platform gems bundle the cdylib, resolved automatically; or point
+# CHEMOMER_LIB at a built one) or the IUPAC binary:
 AsciiChem::Inchi.engine = AsciiChem::Inchi::NativeEngine.new
 
 identity = AsciiChem::Inchi.identity_for(molecule)
