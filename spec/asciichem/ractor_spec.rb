@@ -11,9 +11,8 @@ require "spec_helper"
 # caches (RactorState).
 #
 # Excluded until the upstream Ractors land: to_cml (chemicalml
-# context registration), to_model_json/from_model_json (lutaml-model
-# Delta/Native caches), to_structural_svg (elkrb algorithm registry),
-# embedded math (plurimath's typed-model loader).
+# context registration) and to_structural_svg (elkrb algorithm
+# registry).
 RSpec.describe "Ractor support", if: defined?(Ractor) do
   # Resolve the autoload tree in the MAIN Ractor first: a child
   # Ractor's autoload request is serviced by main on Ruby 3.4+, and
@@ -22,6 +21,8 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
   before(:all) do
     warm = AsciiChem.parse("H_2O")
     %i[to_text to_mathml to_html to_latex to_svg].each { |format| warm.public_send(format) }
+    AsciiChem.from_model_json(warm.to_model_json)
+    AsciiChem.parse("`x^2`").to_mathml
     AsciiChem::Linter.run(warm)
     smiles = AsciiChem.parse_smiles("CCO")
     smiles.to_smiles
@@ -97,6 +98,24 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
       AsciiChem::Linter.run(AsciiChem.parse("H_2O")).map(&:message)
     end
     expect(ractor_result(messages)).to eq(AsciiChem::Linter.run(AsciiChem.parse("H_2O")).map(&:message))
+  end
+
+  it "renders embedded math in a Ractor" do
+    expected_text = AsciiChem.parse("`x^2`").to_text
+    expected_mathml = AsciiChem.parse("`x^2`").to_mathml
+    rendered = Ractor.new do
+      model = AsciiChem.parse("`x^2`")
+      [model.to_text, model.to_mathml]
+    end
+    text, mathml = ractor_result(rendered)
+    expect(text).to eq(expected_text)
+    expect(mathml).to eq(expected_mathml)
+  end
+
+  it "carries the wire form through a Ractor" do
+    json = AsciiChem.parse("H_2O").to_model_json
+    round_trip = Ractor.new(json) { |text| AsciiChem.from_model_json(text).to_model_json }
+    expect(ractor_result(round_trip)).to eq(json)
   end
 
   it "keeps per-Ractor caches independent" do
