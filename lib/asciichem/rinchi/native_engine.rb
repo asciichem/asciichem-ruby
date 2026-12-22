@@ -79,7 +79,7 @@ module AsciiChem
       # out (null on error, released with chemomer_string_free), decode
       # taking the RInChI and its RAuxInfo companion. Listed once so the
       # binding module attaches them in one walk.
-      EXPORTS = [
+      EXPORTS = RactorState.share([
         [:chemomer_rinchi_from_rxn, %i[string]],
         [:chemomer_rinchi_aux_from_rxn, %i[string]],
         [:chemomer_rinchi_short_key_from_rxn, %i[string]],
@@ -89,7 +89,7 @@ module AsciiChem
         [:chemomer_rinchi_decode, %i[string string]],
         [:chemomer_string_free, %i[pointer], :void],
         [:chemomer_last_error, [], :pointer]
-      ].freeze
+      ])
 
       # One FFI module per library path, cached: attach_function
       # defines the symbol bindings once.

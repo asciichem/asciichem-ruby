@@ -32,7 +32,7 @@ module AsciiChem
 
       BASE = "https://commonchemistry.cas.org/direct-api/detail"
       ORIGIN = "https://commonchemistry.cas.org/api-overview"
-      KEY_FILE = File.expand_path("~/.config/cas-common-chemistry-api.key")
+      KEY_FILE = File.expand_path("~/.config/cas-common-chemistry-api.key").freeze
 
       attr_reader :api_key
 

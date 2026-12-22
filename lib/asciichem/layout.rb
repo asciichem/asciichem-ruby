@@ -66,7 +66,12 @@ module AsciiChem
       attr_writer :backend
 
       def backend
-        @backend ||= BuiltinBackend.new
+        return @backend ||= BuiltinBackend.new if AsciiChem::RactorState.main?
+
+        # A module-level instance variable may not be read from a
+        # non-main Ractor unless its value is shareable — the built-in
+        # backend is stateless, so each Ractor keeps its own.
+        AsciiChem::RactorState.fetch(:layout_backend) { BuiltinBackend.new }
       end
 
       # Compute 2D positions through the configured backend.

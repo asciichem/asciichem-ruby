@@ -9,11 +9,11 @@ module AsciiChem
   module Perception
     # Default valences per element (the common ground-state values;
     # multi-valent elements list their allowed valences in order).
-    DEFAULT_VALENCES = {
+    DEFAULT_VALENCES = RactorState.share({
       'H' => [1], 'B' => [3], 'C' => [4], 'N' => [3], 'O' => [2],
       'F' => [1], 'Al' => [3], 'Si' => [4], 'P' => [3, 5],
       'S' => [2, 4, 6], 'Cl' => [1], 'Br' => [1], 'I' => [1]
-    }.freeze
+    })
 
     BOND_ORDER = {
       single: 1, double: 2, triple: 3, quadruple: 4,
