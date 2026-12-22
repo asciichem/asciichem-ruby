@@ -111,7 +111,10 @@ jobs:
           GEM_HOME: ${{ runner.temp }}/gemhome
           GEM_PATH: ${{ runner.temp }}/gemhome
         run: |
-          gem install ./asciichem-*.gem --no-document
+          # loc_marc 0.2.1 pulls lutaml-model, whose lutaml-lml-lsp
+          # executable collides with lutaml 0.12.30's; --force skips the
+          # executable-conflict check until that dependency is fixed.
+          gem install ./asciichem-*.gem --no-document --force
           gem install chemomer --no-document
       - name: Smoke the installed gem (library, CLI, native engine)
         env:
