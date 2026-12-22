@@ -16,10 +16,19 @@ require "spec_helper"
 # embedded math (plurimath's typed-model loader).
 RSpec.describe "Ractor support", if: defined?(Ractor) do
   # Resolve the autoload tree in the MAIN Ractor first: a child
-  # Ractor's autoload request is serviced by main, and a main blocked
-  # in Ractor#value/#take is not schedulable (the leptris-ruby
-  # pattern).
-  before(:all) { AsciiChem.parse("H_2O") }
+  # Ractor's autoload request is serviced by main on Ruby 3.4+, and
+  # Ruby 3.3 forbids autoload inside a non-main Ractor outright
+  # ("require by autoload on non-main Ractor is not supported").
+  before(:all) do
+    warm = AsciiChem.parse("H_2O")
+    %i[to_text to_mathml to_html to_latex to_svg].each { |format| warm.public_send(format) }
+    AsciiChem::Linter.run(warm)
+    smiles = AsciiChem.parse_smiles("CCO")
+    smiles.to_smiles
+    AsciiChem.parse_molfile(smiles.to_molfile)
+    AsciiChem::Layout
+    AsciiChem::RactorState.main?
+  end
 
   # Ruby 4.0 removed Ractor#take in favour of #value.
   def ractor_result(ractor)
