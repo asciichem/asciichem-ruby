@@ -10,7 +10,11 @@ module AsciiChem
 
       class << self
         def add(name, klass)
-          @checks << [name, klass] unless @checks.any? { |n, _k| n == name }
+          return if @checks.any? { |n, _k| n == name }
+
+          # Replaced, not mutated: the table is shared (deep-frozen)
+          # so Ractors can read it.
+          @checks = RactorState.share(@checks + [[name, klass]])
         end
 
         def all
@@ -23,7 +27,7 @@ module AsciiChem
 
         # For testing: clear the registry.
         def reset
-          @checks.clear
+          @checks = RactorState.share([])
         end
       end
     end

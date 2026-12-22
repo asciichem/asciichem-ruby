@@ -48,5 +48,7 @@ module AsciiChem
     # Eagerly trigger every autoload so wire classes register their
     # discriminators before any lookup (same pattern as Linter).
     constants.each { |name| const_get(name) unless name == :REGISTRY }
+    # The registry is complete now; shareable so Ractors can read it.
+    RactorState.share(REGISTRY)
   end
 end

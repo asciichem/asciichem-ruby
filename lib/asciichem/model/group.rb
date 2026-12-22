@@ -9,11 +9,11 @@ module AsciiChem
       # they look like, and how they serialise". GroupExtensions and
       # any future consumer reference these instead of inlining their
       # own case statements.
-      BRACKETS = {
+      BRACKETS = RactorState.share({
         paren:  { open: '(', close: ')', wire: 'paren'  },
         square: { open: '[', close: ']', wire: 'square' },
         brace:  { open: '{', close: '}', wire: 'brace'  }
-      }.freeze
+      })
       BRACKET_BY_WIRE = BRACKETS.to_h do |kind, attrs|
         [attrs[:wire], kind]
       end.freeze

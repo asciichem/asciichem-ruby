@@ -41,6 +41,12 @@ module AsciiChem
         include AsciiChem::TransformRules
       end
 
+      # Transform reads its rules from the class-level `class_rules`
+      # table. A class-level instance variable holding an unshareable
+      # value is off-limits to non-main Ractors — the rule table is
+      # complete once TransformRules has run, so freeze it shareable.
+      ::Ractor.make_shareable(Transform.class_rules) if defined?(::Ractor)
+
       # Grammar seam for Parser: #parse returns the adapted tree the
       # shared TransformRules consume, raising Parsanol::ParseFailed
       # (with a char position) on rejection or short matches.
@@ -52,8 +58,7 @@ module AsciiChem
           # observable-identical to the legacy surface by contract, the
           # successful-parse allocation drops. The failure paths raise
           # the same ParseFailed with the same char position.
-          raw = PargEngine.artifact.parse('formula', source,
-                                          diagnostics_policy: :pending)
+          raw = PargEngine.parse_raw(source)
           unless TreeAdapter.consumed_length(raw) >= source.length
             raise ::Parsanol::ParseFailed,
                   "Failed to match sequence at char #{TreeAdapter.consumed_length(raw)}: " \
@@ -144,6 +149,9 @@ module AsciiChem
       end
 
       class << self
+        # The artifact lazily compiles its atom tree, so it lives on the
+        # main Ractor only (non-main Ractors cannot read a class-level
+        # instance variable holding an unshareable value).
         def artifact
           @artifact ||= load_artifact
         end
@@ -160,15 +168,63 @@ module AsciiChem
           ::Parsanol::ParseFailed
         end
 
+        # Main-Ractor memoised instances; each child Ractor builds its
+        # own through the per-Ractor store.
         def grammar_instance
-          @grammar_instance ||= grammar.new
+          return @grammar_instance ||= grammar.new if AsciiChem::RactorState.main?
+
+          AsciiChem::RactorState.fetch(:parg_grammar) { grammar.new }
         end
 
         def transform_instance
-          @transform_instance ||= transform.new
+          return @transform_instance ||= transform.new if AsciiChem::RactorState.main?
+
+          AsciiChem::RactorState.fetch(:parg_transform) { transform.new }
+        end
+
+        # The native grammar handle — an Integer, hence shareable, so
+        # a non-main Ractor can read it off the class. Registered on
+        # the main Ractor: the first parse there publishes it for the
+        # workers.
+        def parse_handle
+          @parse_handle ||= ::Parsanol::Native::Parser.grammar_handle(
+            artifact.root_atom('formula'), diagnostics_policy: :pending
+          )
+        end
+
+        # Raw (pre-TreeAdapter) tree for a source. The main Ractor
+        # runs the artifact's own parse (its atom tree is memoised).
+        # Other Ractors call the registered handle's FFI entry
+        # directly: Parsanol's grammar-handle caches are class-level
+        # state, so they can only be touched on the main Ractor.
+        def parse_raw(source)
+          if AsciiChem::RactorState.main?
+            parse_handle
+            artifact.parse('formula', source, diagnostics_policy: :pending)
+          else
+            ractor_parse_raw(source)
+          end
         end
 
         private
+
+        def ractor_parse_raw(source)
+          handle = @parse_handle
+          if handle.nil?
+            raise NotAvailableError,
+                  'the PARG engine must be initialised on the main Ractor first — ' \
+                  'call AsciiChem.parse once before spawning Ractors'
+          end
+
+          raw = ::Parsanol::Native._parse_handle_with_compatibility(
+            handle, source, 'strict', 'pending'
+          )
+          ::Parsanol::Native::BatchDecoder.decode_and_flatten(raw, source, ::Parsanol::Slice)
+        rescue RuntimeError => e
+          # The native failure conversion without a grammar object: the
+          # grammar-owning branch consults main-Ractor-only class state.
+          ::Parsanol::Native.raise_native_parse_error(e, nil, source)
+        end
 
         def load_artifact
           artifact = ::Parsanol::PARG::Artifact.load(ARTIFACT_PATH)

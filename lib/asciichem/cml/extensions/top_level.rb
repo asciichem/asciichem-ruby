@@ -55,7 +55,7 @@ module AsciiChem
           end
         end
 
-        HANDLERS = [
+        HANDLERS = RactorState.share([
           Handler.text_round_trip(
             node_class: AsciiChem::Model::Adduct,
             element_name: 'adduct'
@@ -95,7 +95,7 @@ module AsciiChem
             node_class: AsciiChem::Model::Mechanism,
             element_name: 'mechanism'
           )
-        ].freeze
+        ])
 
         # Build the top-level extensions list from a formula. Returns
         # an array of `{ position:, element_name:, content: }` hashes.

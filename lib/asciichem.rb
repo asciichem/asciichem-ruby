@@ -34,6 +34,7 @@ module AsciiChem
   autoload :Perception,        'asciichem/perception'
   autoload :ReactionRoles,     'asciichem/reaction_roles'
   autoload :PeriodicTable, "asciichem/periodic_table"
+  autoload :RactorState, "asciichem/ractor_state"
   autoload :Resolver, "asciichem/resolver"
   autoload :RingBonds, "asciichem/ring_bonds"
   autoload :Rinchi, "asciichem/rinchi"

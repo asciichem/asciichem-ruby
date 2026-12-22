@@ -6,7 +6,7 @@ module AsciiChem
     class Bond < Node
       attr_accessor :kind, :direction
 
-      KINDS = {
+      KINDS = RactorState.share({
         single: { ascii: '-',  mathml_entity: '-' },
         double: { ascii: '=',  mathml_entity: '=' },
         triple: { ascii: '#',  mathml_entity: '≡' },
@@ -16,7 +16,7 @@ module AsciiChem
         dative: { ascii: '~>', mathml_entity: '→' },
         wavy: { ascii: '~~', mathml_entity: '∼' },
         aromatic: { ascii: ':', mathml_entity: ':' }
-      }.freeze
+      })
 
       # CML wire order codes per bond kind. Single source of truth
       # for both adapter directions — to_canonical emits, from_canonical
