@@ -2,6 +2,7 @@
 
 Dir[File.expand_path('support/**/*.rb', __dir__)].sort.each { |f| require f }
 
+require "yeptris/json"
 require "asciichem"
 
 RSpec.configure do |config|

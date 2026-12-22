@@ -25,7 +25,7 @@ RSpec.describe 'elkrb stereo base (layout: :elkrb)' do
     fixture = File.join(corpus, 'corpus/fixtures/identity-breadth17.json')
     skip "no breadth17 fixture at #{fixture}" unless File.exist?(fixture)
 
-    rows = JSON.parse(File.read(fixture))
+    rows = Yeptris::JSON.load(File.read(fixture))
     expect(rows).not_to be_empty
     # The two former crossing divergences (breadth17-4/9) were a chemomer
     # perception bug (phantom `?` on crossed terminal vinyls, chemomer#204,
@@ -49,7 +49,7 @@ RSpec.describe 'elkrb stereo base (layout: :elkrb)' do
 
     engine = AsciiChem::Inchi::BinaryEngine.new(bin: bin)
     rows = Dir[File.join(corpus, 'identity-breadth10.json')]
-           .flat_map { |path| JSON.parse(File.read(path)) }
+           .flat_map { |path| Yeptris::JSON.load(File.read(path)) }
     sample = rows.each_slice((rows.length / 100.0).ceil).map(&:first).first(100)
     expect(sample.length).to eq(100)
 

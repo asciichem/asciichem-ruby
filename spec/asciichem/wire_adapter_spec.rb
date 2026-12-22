@@ -37,7 +37,7 @@ RSpec.describe AsciiChem::WireAdapter do
   describe "emission" do
     it "emits the type discriminator on every node" do
       json = AsciiChem.parse("H_2O").to_model_json
-      tree = JSON.parse(json)
+      tree = Yeptris::JSON.load(json)
       expect(tree["type"]).to eq("formula")
       expect(tree.dig("nodes", 0, "type")).to eq("molecule")
       expect(tree.dig("nodes", 0, "nodes", 0, "type")).to eq("atom")
@@ -45,13 +45,13 @@ RSpec.describe AsciiChem::WireAdapter do
 
     it "emits the defining isotope binding (^14C)" do
       json = AsciiChem.parse("^14C").to_model_json
-      atom = JSON.parse(json).dig("nodes", 0, "nodes", 0)
+      atom = Yeptris::JSON.load(json).dig("nodes", 0, "nodes", 0)
       expect(atom).to include("element" => "C", "isotope" => "14")
     end
 
     it "emits identifier annotations with their convention" do
       json = AsciiChem.parse('C @cas("74-82-8")').to_model_json
-      identifier = JSON.parse(json).dig("nodes", 0, "identifiers", 0)
+      identifier = Yeptris::JSON.load(json).dig("nodes", 0, "identifiers", 0)
       expect(identifier).to include("type" => "identifier", "value" => "74-82-8", "convention" => "cas")
     end
 
@@ -68,7 +68,7 @@ RSpec.describe AsciiChem::WireAdapter do
 
   describe "ingestion guards" do
     it "raises for emission-only node types" do
-      json = JSON.generate({ "type" => "formula", "nodes" => [{ "type" => "substance-record", "identifiers" => [] }] })
+      json = Yeptris::JSON.dump({ "type" => "formula", "nodes" => [{ "type" => "substance-record", "identifiers" => [] }] })
       expect { described_class.from_model_json(json) }.to raise_error(ArgumentError, /not implemented/)
     end
 
@@ -83,7 +83,7 @@ RSpec.describe AsciiChem::WireAdapter do
 
   describe 'crystal cast' do
     it 'carries the cell params as numbers on the wire' do
-      node = JSON.parse(AsciiChem.parse('crystal[NaCl](a=5.64,alpha=90,sg=Fm-3m)').to_model_json)
+      node = Yeptris::JSON.load(AsciiChem.parse('crystal[NaCl](a=5.64,alpha=90,sg=Fm-3m)').to_model_json)
                  .dig('nodes', 0)
       expect(node['type']).to eq('crystal')
       expect(node['a']).to eq(5.64)
@@ -123,7 +123,7 @@ RSpec.describe AsciiChem::WireAdapter do
       source = 'crystal[NaCl](a=5.64,b=5.64,c=5.64,alpha=90,beta=90,gamma=90,' \
                'sg=Fm-3m){Na@f(0,0,0) Cl@f(0.5,0.5,0.5)}'
       json = AsciiChem.parse(source).to_model_json
-      expect(JSON.parse(json)).to eq(
+      expect(Yeptris::JSON.load(json)).to eq(
         'type' => 'formula',
         'nodes' => [{
           'type' => 'crystal', 'name' => 'NaCl',

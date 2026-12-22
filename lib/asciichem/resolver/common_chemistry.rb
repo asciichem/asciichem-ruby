@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "cgi"
-require "json"
+require "yeptris/json"
 
 module AsciiChem
   module Resolver
@@ -52,11 +52,11 @@ module AsciiChem
         body = fetch.get("#{BASE}?cas_rn=#{CGI.escape(value.to_s)}", headers)
         return nil unless body
 
-        data = JSON.parse(body)
+        data = Yeptris::JSON.load(body)
         return nil if data.empty?
 
         substance_from(data, now)
-      rescue JSON::ParserError => e
+      rescue Yeptris::JSON::ParseError => e
         raise Error, "common_chemistry returned malformed JSON: #{e.message}"
       end
 

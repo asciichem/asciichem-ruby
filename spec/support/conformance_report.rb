@@ -53,6 +53,6 @@ RSpec.configure do |config|
         "cli" => level(corpus_examples, "CLI contract invocation")
       }
     }
-    File.write("conformance.json", "#{JSON.pretty_generate(report)}\n")
+    File.write("conformance.json", "#{Yeptris::JSON.dump(report, pretty: true)}\n")
   end
 end

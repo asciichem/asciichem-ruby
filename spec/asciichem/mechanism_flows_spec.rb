@@ -49,18 +49,18 @@ RSpec.describe 'Mechanism electron-flow markers' do
 
   it 'emits flows on the wire' do
     json = mechanism_for('s1: A -> B | flow: A > B').to_model_json
-    flows = JSON.parse(json)['nodes'][0]['steps'][0]['flows']
+    flows = Yeptris::JSON.load(json)['nodes'][0]['steps'][0]['flows']
     expect(flows).to eq([{ 'source' => 'A', 'target' => 'B' }])
   end
 
   it 'omits flows from the wire when a step has none' do
     json = mechanism_for('s1: A -> B').to_model_json
-    expect(JSON.parse(json)['nodes'][0]['steps'][0]).not_to have_key('flows')
+    expect(Yeptris::JSON.load(json)['nodes'][0]['steps'][0]).not_to have_key('flows')
   end
 
   it 'parses spectator text into molecules on the wire' do
     json = mechanism_for("s1: A -> B\n  spectator: Na^+").to_model_json
-    spectator = JSON.parse(json)['nodes'][0]['spectators'][0]
+    spectator = Yeptris::JSON.load(json)['nodes'][0]['spectators'][0]
     expect(spectator['nodes'][0]['element']).to eq('Na')
     expect(spectator['nodes'][0]['charge']).to eq('+')
   end

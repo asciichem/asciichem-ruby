@@ -68,7 +68,7 @@ RSpec.describe "MathML emission relies on the mml contract model" do
     corpus = File.join(gem_root, "..", "asciichem-tests", "corpus", "fixtures", "mathml.json")
     next unless File.file?(corpus)
 
-    JSON.parse(File.read(corpus)).each do |fixture|
+    Yeptris::JSON.load(File.read(corpus)).each do |fixture|
       it "#{fixture.fetch('id')} is valid MathML per the mml model" do
         expect(parses_under_mml?(fixture.fetch("mathml"))).to be(true)
       end

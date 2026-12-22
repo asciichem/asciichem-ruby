@@ -269,7 +269,7 @@ module AsciiChem
     end
 
     def output_lint_json(diagnostics)
-      require 'json'
+      require 'yeptris/json'
       payload = diagnostics.map do |d|
         {
           severity: d.severity.to_s,
@@ -277,7 +277,7 @@ module AsciiChem
           node: d.node&.diagnostic_label
         }
       end
-      puts JSON.pretty_generate(payload)
+      puts Yeptris::JSON.dump(payload, pretty: true)
     end
   end
 end

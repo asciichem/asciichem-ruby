@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 require 'digest'
-require 'json'
+require 'yeptris/json'
 require 'stringio'
 require 'tmpdir'
 require_relative '../support/conformance_report'
@@ -33,7 +33,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
   end
 
   cases = corpus_files.flat_map do |path|
-    JSON.parse(File.read(path)).map do |c|
+    Yeptris::JSON.load(File.read(path)).map do |c|
       c.merge('_file' => File.basename(path))
     end
   end
@@ -286,7 +286,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
 
       it "#{id} emits schema-valid canonical JSON (L0)" do
         json = AsciiChem.parse(input).to_model_json
-        errors = ConformanceSchemas.validate(JSON.parse(json))
+        errors = ConformanceSchemas.validate(Yeptris::JSON.load(json))
         expect(errors).to be_empty, "#{id}: #{errors.join('; ')[0, 200]}"
       end
 
@@ -525,7 +525,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
         return nil if status == 404
         raise AsciiChem::Error, "HTTP #{status}: replay" if status != 200
 
-        body.is_a?(String) ? body : JSON.generate(body)
+        body.is_a?(String) ? body : Yeptris::JSON.dump(body)
       end
     end
 
@@ -550,7 +550,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
         return nil if status == 404
         raise AsciiChem::Error, "HTTP #{status}: replay" if status != 200
 
-        body.is_a?(String) ? body : JSON.generate(body)
+        body.is_a?(String) ? body : Yeptris::JSON.dump(body)
       end
     end
 
@@ -612,7 +612,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
           # L0: the record validates against the asciichem-model v1
           # substance-record schema, then compares semantically (key
           # order cannot fail a case).
-          wire = JSON.parse(substance.to_model_json)
+          wire = Yeptris::JSON.load(substance.to_model_json)
           errors = ConformanceSchemas.validate(wire)
           expect(errors).to be_empty, "#{id}: #{errors.join('; ')[0, 200]}"
           expect(wire).to eq(expectation.fetch('substance')), "#{id}: substance record mismatch"
@@ -664,7 +664,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
             value: fixture.fetch('value'), convention: fixture.fetch('convention'),
             fetch: offline_fetch, cache: cache
           )
-          served_wire = JSON.parse(served.to_model_json)
+          served_wire = Yeptris::JSON.load(served.to_model_json)
           expect(served_wire).to eq(expectation.fetch('substance')), "#{id}: the cached record serves offline"
         end
       end
@@ -679,7 +679,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
     id = fixture.fetch('id')
 
     it "#{id} emits the corpus bibitem bytes" do
-      substance = AsciiChem::Resolver::Substance.from_model_json(JSON.generate(fixture.fetch('substance')))
+      substance = AsciiChem::Resolver::Substance.from_model_json(Yeptris::JSON.dump(fixture.fetch('substance')))
       if fixture['rejected']
         expect { AsciiChem::Citation.bibitem(substance) }
           .to raise_error(AsciiChem::Error, /no provenance/)
@@ -737,7 +737,7 @@ RSpec.describe 'asciichem-tests conformance corpus' do
             expect(stdout).to include(fragment), "#{id}: stdout #{stdout.inspect[0, 200]}"
           end
         elsif fixture.key?('stdoutJson')
-          expect(JSON.parse(stdout)).to eq(fixture.fetch('stdoutJson')), "#{id}: stdout JSON #{stdout.inspect[0, 200]}"
+          expect(Yeptris::JSON.load(stdout)).to eq(fixture.fetch('stdoutJson')), "#{id}: stdout JSON #{stdout.inspect[0, 200]}"
         end
 
         fixture.fetch('stderrIncludes', []).each do |fragment|
