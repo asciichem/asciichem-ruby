@@ -11,10 +11,12 @@ require "spec_helper"
 # main Ractor warms the autoload tree and publishes; a worker reads
 # the published content and builds its own context.
 #
-# Excluded until the upstream Ractors land: to_cml (chemicalml
-# context registration), to_model_json/from_model_json (lutaml-model
-# Delta/Native caches), to_structural_svg (elkrb algorithm registry),
-# embedded math (plurimath's typed-model loader).
+# Still main-Ractor-only, upstream class-level state: to_cml
+# (chemicalml context registration) and to_structural_svg (elkrb
+# algorithm registry). The wire form (to_model_json /
+# from_model_json) runs in a worker. Embedded math is pending: it
+# passed on plurimath 0.12.24 and 0.12.25 regressed the worker-side
+# require (plurimath#758).
 RSpec.describe "Ractor support", if: defined?(Ractor) do
   # Resolve the autoload tree in the MAIN Ractor first: a child
   # Ractor's autoload request is serviced by main on Ruby 3.4+, and
@@ -28,6 +30,8 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     smiles.to_smiles
     AsciiChem.parse_molfile(smiles.to_molfile)
     AsciiChem::Layout
+    AsciiChem.from_model_json(warm.to_model_json)
+    AsciiChem.parse("`x^2`").to_mathml
     AsciiChem::Context.main?
   end
 
@@ -98,6 +102,23 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
       AsciiChem::Linter.run(AsciiChem.parse("H_2O")).map(&:message)
     end
     expect(ractor_result(messages)).to eq(AsciiChem::Linter.run(AsciiChem.parse("H_2O")).map(&:message))
+  end
+
+  it "carries the wire form through a Ractor" do
+    json = AsciiChem.parse("H_2O").to_model_json
+    round_trip = Ractor.new(json) { |text| AsciiChem.from_model_json(text).to_model_json }
+    expect(ractor_result(round_trip)).to eq(json)
+  end
+
+  # plurimath 0.12.25's require_dependency raises NoMethodError in every
+  # worker Ractor (plurimath#758); every other release carries the
+  # worker-side parse, so the example runs there.
+  embedded_math_in_worker = Gem.loaded_specs.fetch("plurimath").version != Gem::Version.new("0.12.25")
+
+  it "renders embedded math in a Ractor", if: embedded_math_in_worker do
+    expected_mathml = AsciiChem.parse("`x^2`").to_mathml
+    rendered = Ractor.new { AsciiChem.parse("`x^2`").to_mathml }
+    expect(ractor_result(rendered)).to eq(expected_mathml)
   end
 
   it "keeps per-Ractor caches independent" do
