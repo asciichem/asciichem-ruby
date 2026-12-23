@@ -84,7 +84,7 @@ RSpec.describe AsciiChem::WireAdapter do
   describe 'crystal cast' do
     it 'carries the cell params as numbers on the wire' do
       node = Yeptris::JSON.load(AsciiChem.parse('crystal[NaCl](a=5.64,alpha=90,sg=Fm-3m)').to_model_json)
-                 .dig('nodes', 0)
+                          .dig('nodes', 0)
       expect(node['type']).to eq('crystal')
       expect(node['a']).to eq(5.64)
       expect(node['alpha']).to eq(90.0)
