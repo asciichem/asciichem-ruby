@@ -190,7 +190,9 @@ plurimath/plurimath#758), and the wire form (`to_model_json` /
 Two paths still run through upstream class-level state and stay on the
 main Ractor for now: `to_cml` and `to_structural_svg`. On Ruby 3.3 the
 autoload tree must be resolved on the main Ractor before workers start
-(the warm-up parse does that).
+(the warm-up parse does that); for embedded math, lutaml 0.12.39's lazy
+XML/serialization autoloads must be resolved there too (no public warm
+API yet — lutaml/lutaml#1866; the ractor spec shows the sweep).
 
 == Design
 
