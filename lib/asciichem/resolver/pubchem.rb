@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "cgi"
-require "json"
+require "yeptris/json"
 require "net/https"
 require "uri"
 
@@ -30,11 +30,11 @@ module AsciiChem
         body = fetch.get(url_for(value, convention))
         return nil unless body
 
-        props = JSON.parse(body).dig("PropertyTable", "Properties", 0)
+        props = Yeptris::JSON.load(body).dig("PropertyTable", "Properties", 0)
         return nil unless props
 
         substance_from(props, now)
-      rescue JSON::ParserError => e
+      rescue Yeptris::JSON::ParseError => e
         raise Error, "pubchem returned malformed JSON: #{e.message}"
       end
 

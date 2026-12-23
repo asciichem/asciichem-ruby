@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "yeptris/json"
+
 module AsciiChem
   # Converts between the domain semantic model (AsciiChem::Model::*)
   # and the canonical wire form (AsciiChem::Wire::*). This is a
@@ -32,7 +34,7 @@ module AsciiChem
       end
 
       def from_model_json(json)
-        from_wire(wire_tree_from_hash(JSON.parse(json)))
+        from_wire(wire_tree_from_hash(Yeptris::JSON.load(json)))
       end
 
       # domain -> wire ------------------------------------------------
@@ -82,7 +84,7 @@ module AsciiChem
           raise KeyError, "unknown wire node type #{type.inspect}"
         end
 
-        wire = klass.from_json(JSON.generate(hash))
+        wire = klass.from_json(Yeptris::JSON.dump(hash))
         case type
         when 'formula', 'molecule', 'group'
           wire.nodes = hash.fetch('nodes', []).map { |child| wire_tree_from_hash(child) }
@@ -95,7 +97,7 @@ module AsciiChem
           wire.components = hash.fetch('components', []).map { |child| wire_tree_from_hash(child) }
         when 'mechanism'
           wire.steps = hash.fetch('steps', []).map do |step_hash|
-            step = AsciiChem::Wire::MechanismStep.from_json(JSON.generate(step_hash))
+            step = AsciiChem::Wire::MechanismStep.from_json(Yeptris::JSON.dump(step_hash))
             step.reaction = wire_tree_from_hash(step_hash.fetch('reaction'))
             step
           end

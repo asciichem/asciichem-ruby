@@ -22,7 +22,7 @@ module ResolverSpec
       source_name name
       supports "name"
       define_method(:fetch_record) do |value:, convention:, fetch:, now: nil|
-        props = JSON.parse(body).dig("PropertyTable", "Properties", 0)
+        props = Yeptris::JSON.load(body).dig("PropertyTable", "Properties", 0)
         next nil unless props
 
         provenance = AsciiChem::Resolver::Provenance.new(source: name.to_s)
@@ -114,7 +114,7 @@ RSpec.describe AsciiChem::Resolver do
   it "serializes substance records to the canonical wire form" do
     substance = described_class.resolve(value: "aspirin", convention: "name",
                                         fetch: fetch, cache: cache)
-    wire = JSON.parse(substance.to_model_json)
+    wire = Yeptris::JSON.load(substance.to_model_json)
     expect(wire["type"]).to eq("substance-record")
     expect(wire["preferredName"]).to eq("2-acetyloxybenzoic acid")
     expect(wire["identifiers"].first.dig("identifier", "convention")).to eq("pubchem-cid")

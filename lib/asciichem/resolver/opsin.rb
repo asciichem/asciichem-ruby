@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'cgi'
-require 'json'
 require 'net/https'
 require 'uri'
 

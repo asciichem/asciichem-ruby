@@ -134,8 +134,8 @@ RSpec.describe AsciiChem::Cli do
   describe 'lint -f json' do
     it 'emits diagnostics as a JSON array' do
       out = run('lint', '-i', 'crystal[x](a=-1){Na@f(0,0,0)}', '-f', 'json')
-      require 'json'
-      payload = JSON.parse(out)
+      require 'yeptris/json'
+      payload = Yeptris::JSON.load(out)
       expect(payload).to be_an(Array)
       expect(payload.first['severity']).to eq('error')
       expect(payload.first['message']).to match(/Crystal a must be positive/)
@@ -143,8 +143,8 @@ RSpec.describe AsciiChem::Cli do
 
     it 'emits an empty array when no diagnostics' do
       out = run('lint', '-i', 'H_2O', '-f', 'json')
-      require 'json'
-      payload = JSON.parse(out)
+      require 'yeptris/json'
+      payload = Yeptris::JSON.load(out)
       expect(payload).to eq([])
     end
   end
@@ -156,7 +156,7 @@ RSpec.describe AsciiChem::Cli do
 
     it 'ingests SMILES and emits the wire form' do
       out = run('convert', '-i', 'c1ccccc1', '--from', 'smiles', '-t', 'model-json')
-      expect(JSON.parse(out)['nodes'][0]['nodes'][0]['aromatic']).to be(true)
+      expect(Yeptris::JSON.load(out)['nodes'][0]['nodes'][0]['aromatic']).to be(true)
     end
 
     it 'ingests SMILES and re-emits canonical SMILES' do
@@ -180,7 +180,7 @@ RSpec.describe AsciiChem::Cli do
       )
       file.close
       out = run('convert', '-f', file.path, '--from', 'molfile', '-t', 'model-json')
-      elements = JSON.parse(out)['nodes'].flat_map do |m|
+      elements = Yeptris::JSON.load(out)['nodes'].flat_map do |m|
         m['nodes'].select { |n| n.is_a?(Hash) && n['type'] == 'atom' }.map { |n| n['element'] }
       end
       expect(elements).to eq(%w[C C O])

@@ -87,7 +87,7 @@ RSpec.describe AsciiChem::Smiles do
     end
 
     it "carries the new fields through the wire form" do
-      wire = JSON.parse(described_class.parse("c1ccccc1").to_model_json)
+      wire = Yeptris::JSON.load(described_class.parse("c1ccccc1").to_model_json)
       atom = wire["nodes"][0]["nodes"][0]
       expect(atom["aromatic"]).to be(true)
     end

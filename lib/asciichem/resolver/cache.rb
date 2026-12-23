@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
-require "json"
+require "yeptris/json"
 require "fileutils"
 
 module AsciiChem
@@ -38,21 +38,21 @@ module AsciiChem
         path = File.join(dir, "#{key}.json")
         return nil unless File.file?(path)
 
-        entry = JSON.parse(File.read(path))
+        entry = Yeptris::JSON.load(File.read(path))
         return nil if stale?(entry)
 
-        Substance.from_model_json(JSON.generate(entry["substance"]))
-      rescue JSON::ParserError, StandardError
+        Substance.from_model_json(Yeptris::JSON.dump(entry["substance"]))
+      rescue Yeptris::JSON::ParseError, StandardError
         nil
       end
 
       def write(key, substance)
         FileUtils.mkdir_p(dir)
-        File.write(File.join(dir, "#{key}.json"), JSON.pretty_generate(
+        File.write(File.join(dir, "#{key}.json"), Yeptris::JSON.dump({
           cached_at: Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
           ttl_seconds: @ttl,
-          substance: JSON.parse(substance.to_model_json)
-        ))
+          substance: Yeptris::JSON.load(substance.to_model_json)
+        }, pretty: true))
         substance
       end
 

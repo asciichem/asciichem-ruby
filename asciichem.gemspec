@@ -35,11 +35,12 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "chemicalml", "~> 0.4.4"
   spec.add_dependency "elkrb", "~> 2.0.2"
-  spec.add_dependency "lutaml", "~> 0.12.15"
-  spec.add_dependency "mml", "~> 2.4.12"
-  spec.add_dependency "moxml", "~> 0.6.57"
-  spec.add_dependency "parsanol", "~> 1.8.14"
-  spec.add_dependency "relaton", "~> 3.1.57"
-  spec.add_dependency "plurimath", "~> 0.12.20"
+  spec.add_dependency "lutaml", "~> 0.12.36"
+  spec.add_dependency "mml", "~> 2.4.16"
+  spec.add_dependency "moxml", "~> 0.6.63"
+  spec.add_dependency "parsanol", "~> 1.8.20"
+  spec.add_dependency "relaton", "~> 3.1.59"
+  spec.add_dependency "plurimath", "~> 0.12.24"
   spec.add_dependency "thor", "~> 1.5.0"
+  spec.add_dependency "yeptris", "~> 0.6.117"
 end
