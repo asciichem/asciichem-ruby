@@ -20,7 +20,6 @@ module AsciiChem
   autoload :EngineMissingError, "asciichem/errors"
   autoload :Engine, "asciichem/engine"
   autoload :Formatter, "asciichem/formatter"
-  autoload :GrammarRules, "asciichem/grammar_rules"
   autoload :Global, "asciichem/global"
   autoload :Greek, "asciichem/greek"
   autoload :Identifiers, "asciichem/identifiers"
