@@ -49,6 +49,19 @@ jobs:
           path: conformance.json
           if-no-files-found: warn
 
+  # RuboCop runs against the .rubocop_todo.yml baseline: existing
+  # offenses are parked per cop there and burn down over time, while
+  # new offense classes fail the job.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - run: bundle exec rubocop
+
   # The default job above runs the NO-ENGINE posture: every identity
   # spec — the SMILES and molfile-write truth rows, the structure-
   # reference identities, the rinchi family — skips with a visible

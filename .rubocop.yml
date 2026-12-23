@@ -1,3 +1,9 @@
+inherit_from: .rubocop_todo.yml
+
+inherit_mode:
+  merge:
+    - Exclude
+
 require:
   - rubocop
 
@@ -8,6 +14,15 @@ AllCops:
     - "pkg/**/*"
     - "vendor/**/*"
     - "coverage/**/*"
+
+# The codebase convention: double-quoted strings throughout. The
+# baseline parks the cop until the existing single-quoted literals
+# are burned down.
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
 
 # Parser grammars benefit from short methods; parslet DSL reads top-to-bottom.
 Metrics/MethodLength:

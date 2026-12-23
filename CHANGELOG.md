@@ -3,6 +3,165 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.10] - 2026-12-22
+
+### Added
+
+- Ractor support: worker Ractors parse and render AsciiChem on their
+  own. `RactorState` (a per-Ractor store via `Ractor.current[]`)
+  replaces the class-level memos (`Model::Node.short_name`,
+  `Layout.backend`), and `RactorState.share` deep-freezes the
+  read-only tables and registries (bond kinds, arrows, brackets, cell
+  labels, elements, valences, citation profiles, CML handlers, RINChI
+  exports, wire registry, linter checks) so worker Ractors may read
+  them. The PARG engine publishes its native grammar handle from the
+  main Ractor; a worker Ractor parses through Parsanol's handle FFI
+  entry, builds its own Grammar and Transform instances, and converts
+  native failures through `raise_native_parse_error`.
+- Call `AsciiChem.parse` once on the main Ractor before spawning
+  workers (the warm-up publishes the handle and the autoloads).
+  Surfaces still blocked upstream are excluded from the Ractor spec:
+  `to_cml`, `to_model_json`/`from_model_json`, `to_structural_svg`,
+  embedded math.
+
+## [1.2.20.9] - 2026-12-21
+
+### Changed
+
+- The plurimath floor is 0.12.20 (Moxml only; ox removed).
+
+## [1.2.20.8] - 2026-12-20
+
+### Changed
+
+- The CLI picks up the native chemomer engine without flags.
+
+## [1.2.20.7] - 2026-12-20
+
+### Changed
+
+- The native engines resolve the precompiled `chemomer` gem's bundled
+  cdylib: `CHEMOMER_LIB` still wins when set, otherwise
+  `ChemomerLib.resolve` asks the installed gem for its bundled engine
+  (`Chemomer.bundled_lib`), so `gem install chemomer` plus
+  `NativeEngine.new` needs no Rust toolchain.
+
+## [1.2.20.6] - 2026-12-18
+
+### Changed
+
+- The dependency floors are at the tip: chemicalml 0.4.4, elkrb 2.0.2,
+  lutaml 0.12.15, mml 2.4.12, moxml 0.6.57, parsanol 1.8.14,
+  relaton-bib 2.1.9, plurimath 0.12.17, thor 1.5.0, json_schemer
+  2.5.0.
+- The citation layer rides relaton 3.1 (`Relaton::Bib`): the
+  relaton-bib dependency and the 1.x compat seam are gone, and
+  json_schemer moved from the gemspec to the Gemfile.
+- The corpus pin rides asciichem-tests v0.35.0 and the identity corpus
+  rides inchi-tests v0.3.77.
+
+## [1.2.20.5] - 2026-12-12
+
+### Fixed
+
+- The stereo repair clears crowded fused-ring centres: the 3-ligand
+  bunched-arc rescue swings a reserved ligand into the widest gap
+  after the length-ratio gate, and a zero-step candidate skips to the
+  next colliding neighbour.
+
+### Changed
+
+- CI pins chemomer 1.1.18 and inchi-tests v0.3.77 (the breadth21
+  tranche).
+
+## [1.2.20.4] - 2026-12-12
+
+### Changed
+
+- `lutaml` 0.12.x replaces `lutaml-model` 0.8.x.
+
+## [1.2.20.3] - 2026-12-12
+
+### Fixed
+
+- The pooled writer speaks its components' ligand orders through their
+  offsets: the ring-closure reordering parity survives the pooling,
+  and a multi-component record's later components stop drawing their
+  ring-closure centres mirrored.
+
+## [1.2.20.2] - 2026-12-11
+
+### Fixed
+
+- An unmarked double bond crosses: the laid writer states the
+  undefined E/Z the SMILES left unsaid (before, the geometry of a
+  real-angle drawing defined the bond and the oracle read a phantom
+  `/b`).
+
+## [1.2.20.1] - 2026-12-11
+
+### Changed
+
+- The corpus ref rides asciichem-tests v0.34.0 (the four-heavy-ligand
+  goldens).
+
+## [1.2.16.3] - 2026-12-08
+
+### Added
+
+- The molfile writer draws the stereo construction over the SMILES
+  semantic ligand order (`Atom#ligand_order` on marked centres).
+- The molfile writer pools a formula's dot components into one file,
+  and the reader splits a multi-component file's fragments.
+- The molfile writer gains the opt-in elkrb stereo base
+  (`layout: :elkrb`); `layout: true` stays byte-stable.
+- The CI gains the identity engine posture: every identity spec runs
+  live against the pinned chemomer build.
+
+### Fixed
+
+- The laid molfile writer reads its own drawings the way the
+  perception will: the flat-drawing parity chooses every wedge,
+  reserved ligands turn apart where a centre cannot read, and two
+  ring digits on a chiral atom keep their digit order.
+- The stereo repair moves neither the substituent nor the double-bond
+  axis it reads against.
+- The molfile atom line carries hydrogens on the valence column only;
+  the reader perceives the hand off the wedges, and a centre that
+  starts its SMILES component keeps RDKit's mark.
+- The laid writer wedges a hypervalent centre on a single bond, and
+  the reader leaves a stereo code on a multiple bond no stereo.
+- The molfile property block wraps at eight entries a line, and a
+  SMILES bracket atom carries exactly the hydrogens its brackets
+  state.
+- The no-layout E/Z placement refuses the degenerate axis; the writer
+  never emits non-finite coordinates (#233).
+
+### Changed
+
+- Requires parsanol ~> 1.7.
+- The corpus pin rides asciichem-tests v0.33.0.
+
+## [1.2.16.2] - 2026-11-28
+
+### Added
+
+- The five-membered donation donors perceive their hydrogens.
+- The mml-contract specs pin the MathML-4 graft shape.
+
+### Fixed
+
+- The CML gate lands on the fixture's expected text when the input is
+  an alias spelling.
+- The depiction family reports as a visible skip.
+
+### Changed
+
+- The corpus pin rides asciichem-tests v0.30.0 (full mathml and cml
+  coverage, the MathML-4 goldens, the structure-text render goldens,
+  the depiction tranche).
+- The plurimath floor tracks the released MathML-4 output.
+
 ## [1.2.16.1] - 2026-11-25
 
 ### Fixed
