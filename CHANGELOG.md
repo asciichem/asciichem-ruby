@@ -3,6 +3,18 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.12] - 2026-12-23
+
+### Changed
+
+- The `lutaml` floor is 0.12.39 — the release carrying the float fix
+  (wire-aliased `:float` attributes serialize as JSON numbers in the
+  native KV lane, lutaml#1811), which clears the resolver-replay
+  conformance failures.
+- The dead pre-PARG `lib/asciichem/grammar_rules.rb` is archived
+  (`archive/grammar_rules.rb`) and its stale `autoload :GrammarRules`
+  removed (#273); `archive/` is kept out of the gem and of RuboCop.
+
 ## [1.2.20.11] - 2026-12-23
 
 ### Added
