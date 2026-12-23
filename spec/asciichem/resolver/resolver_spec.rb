@@ -59,7 +59,7 @@ RSpec.describe AsciiChem::Resolver do
       expect(sources).to include("pubchem", "spec_mirror")
       expect(sources.uniq.length).to eq(sources.length)
     ensure
-      described_class.adapters.delete("spec_mirror")
+      described_class.unregister(:spec_mirror)
     end
   end
 
@@ -79,7 +79,7 @@ RSpec.describe AsciiChem::Resolver do
                                           fetch: fetch, cache: cache)
       expect(substance.provenance.source).to eq("pubchem")
     ensure
-      described_class.adapters.delete("spec_failing")
+      described_class.unregister(:spec_failing)
     end
   end
 
@@ -92,7 +92,7 @@ RSpec.describe AsciiChem::Resolver do
                                  fetch: fetch, cache: cache)
       }.to raise_error(described_class::Conflict, /disagree/)
     ensure
-      described_class.adapters.delete("spec_mirror")
+      described_class.unregister(:spec_mirror)
     end
   end
 

@@ -34,7 +34,11 @@ module AsciiChem
       end
 
       def register(name, adapter)
-        adapters[name.to_s] = adapter
+        @adapters = RactorState.share(adapters.merge(name.to_s => adapter))
+      end
+
+      def unregister(name)
+        @adapters = RactorState.share(adapters.reject { |key, _| key == name.to_s })
       end
 
       def [](name)
@@ -88,5 +92,7 @@ module AsciiChem
     # NC-free resolution limit sources explicitly.
     adapters
     constants.each { |c| const_get(c) unless c == :Conflict }
+    # The registry is complete now; shareable so Ractors can read it.
+    RactorState.share(adapters)
   end
 end

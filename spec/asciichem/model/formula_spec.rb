@@ -18,4 +18,16 @@ RSpec.describe AsciiChem::Model::Formula do
       expect(formula.nodes).to eq([atom])
     end
   end
+
+  describe "#to_s" do
+    it "renders the diagnostic form of a parsed formula" do
+      text = AsciiChem.parse("H2O").to_s
+      expect(text).to start_with("Formula[")
+      expect(text).to include("Molecule[")
+    end
+
+    it "renders a reaction node" do
+      expect(AsciiChem.parse("A -> B").to_s).to include("Reaction(")
+    end
+  end
 end

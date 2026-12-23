@@ -224,7 +224,7 @@ module AsciiChem
         math = Mml.parse(em.formula.to_mathml, version: 3)
         mrow = el("mrow")
         math.element_order.each do |entry|
-          next unless entry.respond_to?(:name)
+          next unless entry.is_a?(Lutaml::Xml::Element)
 
           attr_name = xml_element_attribute(math.class, entry.name)
           next unless attr_name
@@ -232,7 +232,7 @@ module AsciiChem
           Array(math.public_send(attr_name)).each do |child|
             fragment = Moxml.new.parse_fragment(child.to_xml)
             # parse_fragment returns the fragment's top-level nodes
-        fragment.each { |node| mrow.add_child(node) }
+            fragment.each { |node| mrow.add_child(node) }
           end
         end
         mrow

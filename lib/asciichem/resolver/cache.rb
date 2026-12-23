@@ -24,7 +24,9 @@ module AsciiChem
       end
 
       def self.default
-        @default ||= new
+        return @default ||= new if AsciiChem::RactorState.main?
+
+        AsciiChem::RactorState.fetch(:resolver_cache_default) { new }
       end
 
       def key_for(source, convention, value)
