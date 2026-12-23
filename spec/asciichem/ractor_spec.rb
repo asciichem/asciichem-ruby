@@ -3,12 +3,13 @@
 require "spec_helper"
 
 # Ractor (actor-model) support: a worker Ractor parses and renders on
-# its own — no shared mutable state crosses the boundary. The main
-# Ractor warms the autoload tree and publishes the shareable state
-# (the registered PARG grammar handle, the deep-frozen tables and
-# registries); a worker parses through the native handle and renders
-# through the shareable constant tables, keeping its own per-Ractor
-# caches (RactorState).
+# its own. The boundary is an architecture, not a helper — global
+# read-only content is shared (AsciiChem::Global: the deep-frozen
+# tables and registries, plus the explicitly published grammar handle
+# and FFI bindings); context is not (AsciiChem::Context: the per-Ractor
+# grammar/transform instances, layout backend, resolver cache). The
+# main Ractor warms the autoload tree and publishes; a worker reads
+# the published content and builds its own context.
 #
 # Excluded until the upstream Ractors land: to_cml (chemicalml
 # context registration), to_model_json/from_model_json (lutaml-model
@@ -27,7 +28,7 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     smiles.to_smiles
     AsciiChem.parse_molfile(smiles.to_molfile)
     AsciiChem::Layout
-    AsciiChem::RactorState.main?
+    AsciiChem::Context.main?
   end
 
   # Ruby 4.0 removed Ractor#take in favour of #value.
@@ -100,14 +101,36 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
   end
 
   it "keeps per-Ractor caches independent" do
-    r = Ractor.new { AsciiChem::RactorState.main? }
+    r = Ractor.new { AsciiChem::Context.main? }
     expect(ractor_result(r)).to be(false)
   end
 
-  it "uses a custom Layout backend in the main Ractor only" do
-    # The default built-in backend is stateless; a non-main Ractor
-    # builds its own instead of reading the main Ractor's memo.
+  it "keeps a configured Layout backend in the Ractor that set it" do
+    # Context: the configuration belongs to the Ractor that set it; a
+    # worker builds the stateless built-in instead of reading it.
+    custom = Class.new { def layout(_molecule, algorithm:) = nil }.new
+    AsciiChem::Layout.backend = custom
+    expect(AsciiChem::Layout.backend).to be(custom)
     r = Ractor.new { AsciiChem::Layout.backend.class.name }
     expect(ractor_result(r)).to eq("AsciiChem::Layout::BuiltinBackend")
+  ensure
+    AsciiChem::Layout.backend = AsciiChem::Layout::BuiltinBackend.new
+  end
+
+  it "reads published global content in a worker and refuses a worker publish" do
+    handle = AsciiChem::Global[:parg_handle]
+    expect(handle).to be_a(Integer)
+    r = Ractor.new do
+      write = begin
+        AsciiChem::Global.publish(:spec_worker_write, 1)
+        "published"
+      rescue AsciiChem::Error => e
+        e.message
+      end
+      [AsciiChem::Global[:parg_handle], write]
+    end
+    read, write = ractor_result(r)
+    expect(read).to eq(handle)
+    expect(write).to match(/main Ractor/)
   end
 end

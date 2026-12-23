@@ -79,7 +79,7 @@ module AsciiChem
       # out (null on error, released with chemomer_string_free), decode
       # taking the RInChI and its RAuxInfo companion. Listed once so the
       # binding module attaches them in one walk.
-      EXPORTS = RactorState.share([
+      EXPORTS = Global.freeze([
         [:chemomer_rinchi_from_rxn, %i[string]],
         [:chemomer_rinchi_aux_from_rxn, %i[string]],
         [:chemomer_rinchi_short_key_from_rxn, %i[string]],
@@ -91,25 +91,25 @@ module AsciiChem
         [:chemomer_last_error, [], :pointer]
       ])
 
-      # One FFI module per library path, cached: attach_function
-      # defines the symbol bindings once.
+      # One FFI module per library path — published global content:
+      # attach_function defines the symbol bindings once and the
+      # attached functions are stateless C entry points (the error
+      # slot is thread-local), so one deep-frozen module serves every
+      # Ractor. Built on the main Ractor; a worker that arrives first
+      # gets the warm-up instruction instead of building one.
       def self.binding_class(path)
-        if AsciiChem::RactorState.main?
-          @binding_classes ||= {}
-          klass = @binding_classes[path]
-          unless klass
-            klass = RactorState.share(build_binding_class(path))
-            @binding_classes = RactorState.share(@binding_classes.merge(path => klass))
-          end
-          klass
-        else
-          klass = @binding_classes && @binding_classes[path]
-          return klass if klass
+        Global[[:chemomer_binding, name, path]] || publish_binding_class(path)
+      end
 
+      def self.publish_binding_class(path)
+        unless Context.main?
           raise AsciiChem::Error,
                 'chemomer native engine: the binding must be initialised on the main Ractor first'
         end
+
+        Global.publish([:chemomer_binding, name, path], build_binding_class(path))
       end
+      private_class_method :publish_binding_class
 
       def self.build_binding_class(path)
         require 'ffi'

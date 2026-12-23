@@ -13,6 +13,7 @@ module AsciiChem
   autoload :Citation, "asciichem/citation"
   autoload :Cml, "asciichem/cml"
   autoload :ChemomerLib, "asciichem/chemomer_lib"
+  autoload :Context, "asciichem/context"
   autoload :Error, "asciichem/errors"
   autoload :ParseError, "asciichem/errors"
   autoload :FormatError, "asciichem/errors"
@@ -21,6 +22,7 @@ module AsciiChem
   autoload :Formatter, "asciichem/formatter"
   autoload :Grammar, "asciichem/grammar"
   autoload :GrammarRules, "asciichem/grammar_rules"
+  autoload :Global, "asciichem/global"
   autoload :Greek, "asciichem/greek"
   autoload :Identifiers, "asciichem/identifiers"
   autoload :Inchi, "asciichem/inchi"
@@ -34,7 +36,6 @@ module AsciiChem
   autoload :Perception,        'asciichem/perception'
   autoload :ReactionRoles,     'asciichem/reaction_roles'
   autoload :PeriodicTable, "asciichem/periodic_table"
-  autoload :RactorState, "asciichem/ractor_state"
   autoload :Resolver, "asciichem/resolver"
   autoload :RingBonds, "asciichem/ring_bonds"
   autoload :Rinchi, "asciichem/rinchi"

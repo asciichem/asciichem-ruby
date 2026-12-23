@@ -22,7 +22,7 @@ module AsciiChem
       # Per-format labels for cell parameters. Single source of truth
       # for "what's the label for :alpha in MathML" — every formatter
       # consults this hash instead of inlining its own.
-      CELL_LABELS = RactorState.share({
+      CELL_LABELS = Global.freeze({
         text:   { a: 'a', b: 'b', c: 'c',
                   alpha: 'alpha', beta: 'beta', gamma: 'gamma' },
         mathml: { a: 'a', b: 'b', c: 'c',

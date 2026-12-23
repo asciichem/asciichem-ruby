@@ -101,11 +101,12 @@ module AsciiChem
 
       # Snake-case form of the class basename, used to derive the visitor
       # method (`Atom` -> `visit_atom`, `ElectronConfiguration` ->
-      # `visit_electron_configuration`). Memoised per Ractor so the
-      # string transformation runs once per class, not once per visit
-      # (a class-level memo is off-limits to non-main Ractors).
+      # `visit_electron_configuration`). Context, not global content:
+      # memoised per Ractor so the string transformation runs once
+      # per class per Ractor (a class-level memo is off-limits to
+      # non-main Ractors).
       def self.short_name
-        RactorState.fetch([:short_name, self]) do
+        Context.fetch([:short_name, self]) do
           snake = name.split("::").last
                       .gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2')
                       .gsub(/([a-z\d])([A-Z])/, '\1_\2')

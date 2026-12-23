@@ -48,7 +48,7 @@ module AsciiChem
         end
       end
 
-      ARROWS = RactorState.share({
+      ARROWS = Global.freeze({
         forward:     { ascii: '->',   mathml_entity: '→', wire: 'forward' },
         reverse:     { ascii: '<-',   mathml_entity: '←', wire: 'reverse' },
         equilibrium: { ascii: '<=>',  mathml_entity: '⇌', wire: 'equilibrium' },

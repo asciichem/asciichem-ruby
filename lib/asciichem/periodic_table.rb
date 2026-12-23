@@ -44,7 +44,7 @@ module AsciiChem
     # Subset covering the elements chemistry most commonly deals with.
     # Each entry: symbol => Element. Adding more elements is one
     # line per element; the linter picks them up automatically.
-    ELEMENTS = RactorState.share({
+    ELEMENTS = Global.freeze({
       # Period 1
       "H"  => Element.new(symbol: "H",  atomic_number: 1,  max_valence: 1),
       "He" => Element.new(symbol: "He", atomic_number: 2,  max_valence: 0),

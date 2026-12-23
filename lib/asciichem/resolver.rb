@@ -28,17 +28,20 @@ module AsciiChem
     # mode). The message lists the disagreement — never hidden.
     class Conflict < AsciiChem::Error; end
 
+    # The adapter registry is global read-only content: published
+    # through Global (copy-on-write, shareable) so every Ractor reads
+    # the same registry; nothing per-call lives here.
     class << self
       def adapters
-        @adapters ||= {}
+        Global[:resolver_adapters] || {}
       end
 
       def register(name, adapter)
-        @adapters = RactorState.share(adapters.merge(name.to_s => adapter))
+        Global.publish(:resolver_adapters, adapters.merge(name.to_s => adapter))
       end
 
       def unregister(name)
-        @adapters = RactorState.share(adapters.reject { |key, _| key == name.to_s })
+        Global.publish(:resolver_adapters, adapters.reject { |key, _| key == name.to_s })
       end
 
       def [](name)
@@ -90,9 +93,6 @@ module AsciiChem
     # class bodies). CommonChemistry is CC BY-NC 4.0 and default-on
     # per the maintainer decision of 2026-11-11; callers that need
     # NC-free resolution limit sources explicitly.
-    adapters
     constants.each { |c| const_get(c) unless c == :Conflict }
-    # The registry is complete now; shareable so Ractors can read it.
-    RactorState.share(adapters)
   end
 end

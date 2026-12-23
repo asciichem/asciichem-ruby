@@ -9,7 +9,7 @@ module AsciiChem
       # they look like, and how they serialise". GroupExtensions and
       # any future consumer reference these instead of inlining their
       # own case statements.
-      BRACKETS = RactorState.share({
+      BRACKETS = Global.freeze({
         paren:  { open: '(', close: ')', wire: 'paren'  },
         square: { open: '[', close: ']', wire: 'square' },
         brace:  { open: '{', close: '}', wire: 'brace'  }
