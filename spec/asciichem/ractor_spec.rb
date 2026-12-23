@@ -32,10 +32,27 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     AsciiChem::Layout
     AsciiChem.from_model_json(warm.to_model_json)
     AsciiChem.parse("`x^2`").to_mathml
-    # Ruby 3.3 forbids autoload in a non-main Ractor; lutaml 0.12.37
-    # autoloads these two lazily from its serialization path.
-    Lutaml::Model::RuleValueExtractor
-    Lutaml::Model::TypeError
+    # Ruby 3.3 forbids autoload in a non-main Ractor; lutaml 0.12.39
+    # autoloads its serialization and XML-decision stack lazily
+    # (RuleValueExtractor, TypeError, CompiledRule, Xml::Decisions,
+    # Xml::Transformation, Xml::TransformationSupport, ... — the
+    # autoload tables of lutaml/model.rb and lutaml/xml/format.rb), so
+    # resolve every Lutaml::Model top-level and Lutaml::Xml (nested)
+    # autoload on the main Ractor first. lutaml 0.12.39 also registers
+    # one dangling autoload (Register::ModelTreeImporter), hence the
+    # rescue.
+    lutaml_warm = lambda do |mod, depth|
+      mod.constants(false).each do |name|
+        const = begin
+          mod.const_get(name)
+        rescue NameError, LoadError
+          next
+        end
+        lutaml_warm.call(const, depth - 1) if depth.positive? && const.is_a?(Module)
+      end
+    end
+    lutaml_warm.call(Lutaml::Model, 0)
+    lutaml_warm.call(Lutaml::Xml, 2)
     AsciiChem::Context.main?
   end
 
