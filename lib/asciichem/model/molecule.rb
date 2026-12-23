@@ -176,6 +176,16 @@ module AsciiChem
         own && own.positive? ? own : 1
       end
 
+      # Diagnostic form (Formula#to_s maps it over the nodes); the
+      # canonical AsciiChem text is #to_text.
+      def to_s
+        prefix = coefficient ? "#{coefficient}" : ""
+        stereo_str = stereo ? "(#{stereo_letter})-" : ""
+        name_str = names.empty? ? "" : " #{names.map(&:to_s).join(', ')}"
+        id_str = identifiers.empty? ? "" : " #{identifiers.map(&:to_s).join(', ')}"
+        "#{stereo_str}#{prefix}Molecule[#{nodes.map(&:to_s).join(', ')}]#{name_str}#{id_str}"
+      end
+
       private
 
       def tally_element(node, tally, multiplier)
@@ -200,8 +210,6 @@ module AsciiChem
         others = present.reject { |el, _| %w[C H].include?(el) }.sort
         carbon + hydrogen + others
       end
-
-      private
 
       def atom_count_of(node)
         case node
@@ -231,14 +239,6 @@ module AsciiChem
         coefficient = mol.coefficient&.to_i
         coeff = coefficient && coefficient.positive? ? coefficient : 1
         mol.atom_count * coeff
-      end
-
-      def to_s
-        prefix = coefficient ? "#{coefficient}" : ""
-        stereo_str = stereo ? "(#{stereo_letter})-" : ""
-        name_str = names.empty? ? "" : " #{names.map(&:to_s).join(', ')}"
-        id_str = identifiers.empty? ? "" : " #{identifiers.map(&:to_s).join(', ')}"
-        "#{stereo_str}#{prefix}Molecule[#{nodes.map(&:to_s).join(', ')}]#{name_str}#{id_str}"
       end
     end
   end

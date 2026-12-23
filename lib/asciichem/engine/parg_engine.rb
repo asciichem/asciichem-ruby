@@ -35,7 +35,7 @@ module AsciiChem
       # loudly on drift so the engine never runs a stale grammar.
       PARG_GRAMMAR_VERSION = '0.11.0'
 
-      ARTIFACT_PATH = File.expand_path('parg/asciichem.json', __dir__)
+      ARTIFACT_PATH = RactorState.share(File.expand_path('parg/asciichem.json', __dir__))
 
       class Transform < ::Parsanol::Parslet::Transform
         include AsciiChem::TransformRules

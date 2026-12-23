@@ -160,6 +160,21 @@ TypeScript and Python claim the same levels they pass; see their
 READMEs and the https://www.asciichem.org/guides/conformance-levels/[levels
 document].
 
+== Threads and Ractors
+
+The library runs in worker Ractors. Call `AsciiChem.parse` once from the
+main Ractor first: it loads the PARG grammar and publishes the shareable
+state (worker caches are per-Ractor, via `AsciiChem::RactorState`). A
+worker Ractor can then parse and render on its own — the text formats
+(`to_text`, `to_mathml`, `to_html`, `to_latex`, `to_svg`), SMILES,
+molfile, the linter, embedded math, and the wire form (`to_model_json` /
+`from_model_json`).
+
+Two paths still run through upstream class-level state and stay on the
+main Ractor for now: `to_cml` and `to_structural_svg`. On Ruby 3.3 the
+autoload tree must be resolved on the main Ractor before workers start
+(the warm-up parse does that).
+
 == Design
 
 See link:ARCHITECTURE.adoc[] and the specification at

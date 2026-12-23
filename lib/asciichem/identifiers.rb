@@ -45,7 +45,7 @@ module AsciiChem
       # Extension point: called by Base.register. New convention =
       # one validator class + one registration, nothing else changes.
       def register(convention, validator)
-        registry[normalize(convention)] = validator
+        @registry = RactorState.share(registry.merge(normalize(convention) => validator))
       end
 
       private
@@ -62,5 +62,7 @@ module AsciiChem
     # Eagerly trigger every autoload so validators self-register at
     # module-load time, before any API query.
     constants.each { |name| const_get(name) }
+    # The registry is complete now; shareable so Ractors can read it.
+    RactorState.share(registry)
   end
 end

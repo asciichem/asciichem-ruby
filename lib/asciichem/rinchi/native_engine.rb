@@ -94,22 +94,38 @@ module AsciiChem
       # One FFI module per library path, cached: attach_function
       # defines the symbol bindings once.
       def self.binding_class(path)
-        @binding_classes ||= {}
-        @binding_classes[path] ||= begin
-          require 'ffi'
-          Module.new do
-            extend FFI::Library
+        if AsciiChem::RactorState.main?
+          @binding_classes ||= {}
+          klass = @binding_classes[path]
+          unless klass
+            klass = RactorState.share(build_binding_class(path))
+            @binding_classes = RactorState.share(@binding_classes.merge(path => klass))
+          end
+          klass
+        else
+          klass = @binding_classes && @binding_classes[path]
+          return klass if klass
 
-            ffi_lib path
-            EXPORTS.each { |name, args, ret = :pointer| attach_function name, args, ret }
+          raise AsciiChem::Error,
+                'chemomer native engine: the binding must be initialised on the main Ractor first'
+        end
+      end
 
-            def self.last_error
-              pointer = chemomer_last_error
-              pointer.null? ? nil : pointer.read_string
-            end
+      def self.build_binding_class(path)
+        require 'ffi'
+        Module.new do
+          extend FFI::Library
+
+          ffi_lib path
+          EXPORTS.each { |name, args, ret = :pointer| attach_function name, args, ret }
+
+          def self.last_error
+            pointer = chemomer_last_error
+            pointer.null? ? nil : pointer.read_string
           end
         end
       end
+      private_class_method :build_binding_class
 
       private
 
