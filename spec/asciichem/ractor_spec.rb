@@ -32,6 +32,10 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     AsciiChem::Layout
     AsciiChem.from_model_json(warm.to_model_json)
     AsciiChem.parse("`x^2`").to_mathml
+    # Ruby 3.3 forbids autoload in a non-main Ractor; lutaml 0.12.37
+    # autoloads these two lazily from its serialization path.
+    Lutaml::Model::RuleValueExtractor
+    Lutaml::Model::TypeError
     AsciiChem::Context.main?
   end
 
