@@ -23,10 +23,11 @@ module AsciiChem
         @ttl = ttl
       end
 
+      # Context, not global content: the cache is per-Ractor state
+      # (one instance per Ractor; the main Ractor's store is shared
+      # by its threads).
       def self.default
-        return @default ||= new if AsciiChem::RactorState.main?
-
-        AsciiChem::RactorState.fetch(:resolver_cache_default) { new }
+        AsciiChem::Context.fetch(:resolver_cache_default) { new }
       end
 
       def key_for(source, convention, value)

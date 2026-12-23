@@ -55,7 +55,7 @@ module AsciiChem
           end
         end
 
-        HANDLERS = RactorState.share([
+        HANDLERS = Global.freeze([
           Handler.text_round_trip(
             node_class: AsciiChem::Model::Adduct,
             element_name: 'adduct'

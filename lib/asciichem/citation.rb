@@ -17,7 +17,7 @@ module AsciiChem
     # the substance's provenance.
     Profile = Struct.new(:publisher, :link_for, :identifier_for, keyword_init: true)
 
-    PROFILES = RactorState.share({
+    PROFILES = Global.freeze({
       'pubchem' => Profile.new(
         publisher: 'PubChem, U.S. National Library of Medicine',
         link_for: lambda do |substance|
@@ -42,7 +42,7 @@ module AsciiChem
       )
     })
 
-    DEFAULT_PROFILE = RactorState.share(Profile.new(
+    DEFAULT_PROFILE = Global.freeze(Profile.new(
       publisher: nil,
       link_for: ->(_substance) {},
       identifier_for: lambda do |substance|

@@ -2,10 +2,11 @@
 
 require "spec_helper"
 
-# Ractor coverage for the shared registries and the native-engine FFI
-# binding: resolver adapters, identifier validators, the resolver cache
-# default, the PARG artifact path, and the chemomer FFI module.
-RSpec.describe "Ractor shared state", if: defined?(Ractor) do
+# Ractor coverage for the two sides of the boundary: the published
+# global content (resolver adapters, identifier validators, the PARG
+# artifact path, the chemomer FFI module) read from a worker, and the
+# per-Ractor context (the resolver cache default) built by it.
+RSpec.describe "Ractor global content and context", if: defined?(Ractor) do
   # Resolve the autoload tree in the MAIN Ractor first (Ruby 3.3 forbids
   # autoload inside a non-main Ractor).
   before(:all) do

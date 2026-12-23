@@ -35,7 +35,7 @@ module AsciiChem
       # loudly on drift so the engine never runs a stale grammar.
       PARG_GRAMMAR_VERSION = '0.11.0'
 
-      ARTIFACT_PATH = RactorState.share(File.expand_path('parg/asciichem.json', __dir__))
+      ARTIFACT_PATH = Global.freeze(File.expand_path('parg/asciichem.json', __dir__))
 
       class Transform < ::Parsanol::Parslet::Transform
         include AsciiChem::TransformRules
@@ -168,37 +168,42 @@ module AsciiChem
           ::Parsanol::ParseFailed
         end
 
-        # Main-Ractor memoised instances; each child Ractor builds its
-        # own through the per-Ractor store.
+        # Context, not global content: the grammar and transform
+        # instances are per-Ractor (the main Ractor's store is shared
+        # by its threads; each worker builds its own).
         def grammar_instance
-          return @grammar_instance ||= grammar.new if AsciiChem::RactorState.main?
-
-          AsciiChem::RactorState.fetch(:parg_grammar) { grammar.new }
+          Context.fetch(:parg_grammar) { grammar.new }
         end
 
         def transform_instance
-          return @transform_instance ||= transform.new if AsciiChem::RactorState.main?
-
-          AsciiChem::RactorState.fetch(:parg_transform) { transform.new }
+          Context.fetch(:parg_transform) { transform.new }
         end
 
-        # The native grammar handle — an Integer, hence shareable, so
-        # a non-main Ractor can read it off the class. Registered on
-        # the main Ractor: the first parse there publishes it for the
-        # workers.
+        # The native grammar handle — published global content, and
+        # safe to share by construction: an immutable Integer, and
+        # Parsanol's handle entry parses through it with no shared
+        # Ruby-side state. Registered on the main Ractor: the first
+        # parse there publishes it for every Ractor.
         def parse_handle
-          @parse_handle ||= ::Parsanol::Native::Parser.grammar_handle(
-            artifact.root_atom('formula'), diagnostics_policy: :pending
+          Global[:parg_handle] || publish_parse_handle
+        end
+
+        def publish_parse_handle
+          Global.publish(
+            :parg_handle,
+            ::Parsanol::Native::Parser.grammar_handle(
+              artifact.root_atom('formula'), diagnostics_policy: :pending
+            )
           )
         end
 
         # Raw (pre-TreeAdapter) tree for a source. The main Ractor
-        # runs the artifact's own parse (its atom tree is memoised).
-        # Other Ractors call the registered handle's FFI entry
+        # runs the artifact's own parse (its atom tree is memoised
+        # there). Other Ractors call the published handle's FFI entry
         # directly: Parsanol's grammar-handle caches are class-level
         # state, so they can only be touched on the main Ractor.
         def parse_raw(source)
-          if AsciiChem::RactorState.main?
+          if Context.main?
             parse_handle
             artifact.parse('formula', source, diagnostics_policy: :pending)
           else
@@ -209,7 +214,7 @@ module AsciiChem
         private
 
         def ractor_parse_raw(source)
-          handle = @parse_handle
+          handle = Global[:parg_handle]
           if handle.nil?
             raise NotAvailableError,
                   'the PARG engine must be initialised on the main Ractor first — ' \

@@ -63,15 +63,16 @@ module AsciiChem
       # external backends (RDKit, CDK, a Rust layout core) plug in
       # with `AsciiChem::Layout.backend = backend`, where backend
       # responds to `layout(molecule, algorithm:)`.
-      attr_writer :backend
+      # Context, not global content: a backend is configuration, so
+      # each Ractor keeps its own — setting one configures the current
+      # Ractor only, and every other Ractor builds the stateless
+      # built-in. Clearing (nil) restores that built-in.
+      def backend=(backend)
+        Context.set(:layout_backend, backend || BuiltinBackend.new)
+      end
 
       def backend
-        return @backend ||= BuiltinBackend.new if AsciiChem::RactorState.main?
-
-        # A module-level instance variable may not be read from a
-        # non-main Ractor unless its value is shareable — the built-in
-        # backend is stateless, so each Ractor keeps its own.
-        AsciiChem::RactorState.fetch(:layout_backend) { BuiltinBackend.new }
+        Context.fetch(:layout_backend) { BuiltinBackend.new }
       end
 
       # Compute 2D positions through the configured backend.

@@ -3,17 +3,20 @@
 require "spec_helper"
 
 # Ractor (actor-model) support: a worker Ractor parses and renders on
-# its own — no shared mutable state crosses the boundary. The main
-# Ractor warms the autoload tree and publishes the shareable state
-# (the registered PARG grammar handle, the deep-frozen tables and
-# registries); a worker parses through the native handle and renders
-# through the shareable constant tables, keeping its own per-Ractor
-# caches (RactorState).
+# its own. The boundary is an architecture, not a helper — global
+# read-only content is shared (AsciiChem::Global: the deep-frozen
+# tables and registries, plus the explicitly published grammar handle
+# and FFI bindings); context is not (AsciiChem::Context: the per-Ractor
+# grammar/transform instances, layout backend, resolver cache). The
+# main Ractor warms the autoload tree and publishes; a worker reads
+# the published content and builds its own context.
 #
-# Excluded until the upstream Ractors land: to_cml (chemicalml
-# context registration), to_model_json/from_model_json (lutaml-model
-# Delta/Native caches), to_structural_svg (elkrb algorithm registry),
-# embedded math (plurimath's typed-model loader).
+# Still main-Ractor-only, upstream class-level state: to_cml
+# (chemicalml context registration) and to_structural_svg (elkrb
+# algorithm registry). The wire form (to_model_json /
+# from_model_json) runs in a worker. Embedded math is pending: it
+# passed on plurimath 0.12.24 and 0.12.25 regressed the worker-side
+# require (plurimath#758).
 RSpec.describe "Ractor support", if: defined?(Ractor) do
   # Resolve the autoload tree in the MAIN Ractor first: a child
   # Ractor's autoload request is serviced by main on Ruby 3.4+, and
@@ -27,7 +30,13 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     smiles.to_smiles
     AsciiChem.parse_molfile(smiles.to_molfile)
     AsciiChem::Layout
-    AsciiChem::RactorState.main?
+    AsciiChem.from_model_json(warm.to_model_json)
+    AsciiChem.parse("`x^2`").to_mathml
+    # Ruby 3.3 forbids autoload in a non-main Ractor; lutaml 0.12.37
+    # autoloads these two lazily from its serialization path.
+    Lutaml::Model::RuleValueExtractor
+    Lutaml::Model::TypeError
+    AsciiChem::Context.main?
   end
 
   # Ruby 4.0 removed Ractor#take in favour of #value.
@@ -99,15 +108,54 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     expect(ractor_result(messages)).to eq(AsciiChem::Linter.run(AsciiChem.parse("H_2O")).map(&:message))
   end
 
+  it "carries the wire form through a Ractor" do
+    json = AsciiChem.parse("H_2O").to_model_json
+    round_trip = Ractor.new(json) { |text| AsciiChem.from_model_json(text).to_model_json }
+    expect(ractor_result(round_trip)).to eq(json)
+  end
+
+  # plurimath 0.12.25's require_dependency raises NoMethodError in every
+  # worker Ractor (plurimath#758); every other release carries the
+  # worker-side parse, so the example runs there.
+  embedded_math_in_worker = Gem.loaded_specs.fetch("plurimath").version != Gem::Version.new("0.12.25")
+
+  it "renders embedded math in a Ractor", if: embedded_math_in_worker do
+    expected_mathml = AsciiChem.parse("`x^2`").to_mathml
+    rendered = Ractor.new { AsciiChem.parse("`x^2`").to_mathml }
+    expect(ractor_result(rendered)).to eq(expected_mathml)
+  end
+
   it "keeps per-Ractor caches independent" do
-    r = Ractor.new { AsciiChem::RactorState.main? }
+    r = Ractor.new { AsciiChem::Context.main? }
     expect(ractor_result(r)).to be(false)
   end
 
-  it "uses a custom Layout backend in the main Ractor only" do
-    # The default built-in backend is stateless; a non-main Ractor
-    # builds its own instead of reading the main Ractor's memo.
+  it "keeps a configured Layout backend in the Ractor that set it" do
+    # Context: the configuration belongs to the Ractor that set it; a
+    # worker builds the stateless built-in instead of reading it.
+    custom = Class.new { def layout(_molecule, algorithm:) = nil }.new
+    AsciiChem::Layout.backend = custom
+    expect(AsciiChem::Layout.backend).to be(custom)
     r = Ractor.new { AsciiChem::Layout.backend.class.name }
     expect(ractor_result(r)).to eq("AsciiChem::Layout::BuiltinBackend")
+  ensure
+    AsciiChem::Layout.backend = AsciiChem::Layout::BuiltinBackend.new
+  end
+
+  it "reads published global content in a worker and refuses a worker publish" do
+    handle = AsciiChem::Global[:parg_handle]
+    expect(handle).to be_a(Integer)
+    r = Ractor.new do
+      write = begin
+        AsciiChem::Global.publish(:spec_worker_write, 1)
+        "published"
+      rescue AsciiChem::Error => e
+        e.message
+      end
+      [AsciiChem::Global[:parg_handle], write]
+    end
+    read, write = ractor_result(r)
+    expect(read).to eq(handle)
+    expect(write).to match(/main Ractor/)
   end
 end

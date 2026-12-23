@@ -162,13 +162,28 @@ document].
 
 == Threads and Ractors
 
-The library runs in worker Ractors. Call `AsciiChem.parse` once from the
-main Ractor first: it loads the PARG grammar and publishes the shareable
-state (worker caches are per-Ractor, via `AsciiChem::RactorState`). A
+The Ractor boundary follows one rule: **global read-only content is
+shared; context is not.**
+
+- **Global** (`AsciiChem::Global`) — the read-only tables (bond kinds,
+  arrows, brackets, cell labels, elements, valences, citation profiles,
+  CML handlers, the wire registry, the linter checks, the resolver
+  adapters, the identifier validators) are deep-frozen at load. The few
+  values that cross the boundary after load are published explicitly
+  from the main Ractor: the native grammar handle (an immutable
+  Integer; parsing through it keeps no shared Ruby-side state) and the
+  chemomer FFI binding modules (stateless C entry points).
+- **Context** (`AsciiChem::Context`) — everything else. The grammar and
+  transform instances, the layout backend, the resolver cache and the
+  diagnostic short names are per-Ractor: each Ractor builds its own,
+  nothing is shared.
+
+Call `AsciiChem.parse` once from the main Ractor first: it resolves the
+autoload tree and publishes the grammar handle and any bindings. A
 worker Ractor can then parse and render on its own — the text formats
 (`to_text`, `to_mathml`, `to_html`, `to_latex`, `to_svg`), SMILES,
-molfile, the linter, embedded math, and the wire form (`to_model_json` /
-`from_model_json`).
+molfile, the linter, embedded math, and the wire form
+(`to_model_json` / `from_model_json`).
 
 Two paths still run through upstream class-level state and stay on the
 main Ractor for now: `to_cml` and `to_structural_svg`. On Ruby 3.3 the
