@@ -3,6 +3,52 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.11] - 2026-12-23
+
+### Added
+
+- The Ractor boundary is a Context architecture. `AsciiChem::Global`
+  holds the read-only content every Ractor may read: the tables
+  (bond kinds, arrows, brackets, cell labels, elements, valences,
+  citation profiles, CML handlers, the wire registry, the artifact
+  path) deep-frozen at load, and the few values published explicitly
+  from the main Ractor — the native grammar handle (an immutable
+  Integer), the chemomer FFI binding modules (stateless C entry
+  points) and the resolver / identifier / linter registries
+  (copy-on-write). `AsciiChem::Context` holds everything else
+  per-Ractor and never shares it: the grammar and transform
+  instances, the layout backend, the resolver cache, the diagnostic
+  short names. `Layout.backend =` configures the current Ractor only
+  (nil restores the built-in); a worker write to Global raises.
+  `AsciiChem::RactorState` is gone. The Ractor spec covers the wire
+  form in a worker; the embedded-math worker example is gated on
+  plurimath 0.12.25, whose `require_dependency` raises in every
+  worker Ractor (plurimath/plurimath#758).
+- CI runs RuboCop against the `.rubocop_todo.yml` baseline
+  (`inherit_mode: merge` for the excludes; the double-quote
+  convention is stated in `.rubocop.yml`).
+
+### Fixed
+
+- `Model::Molecule#to_s` is public again — `Formula#to_s` raised
+  `NoMethodError` on every formula (#271).
+- `formatter/mathml.rb`: a mis-indented `each` line and a
+  `respond_to?` duck check replaced by the `Lutaml::Xml::Element`
+  type check (#275).
+
+### Changed
+
+- `Yeptris::JSON` replaces the `json` gem throughout (the wire
+  adapter, the CLI, the resolver caches and sources, the specs);
+  `yeptris ~> 0.6.114` is a dependency and the unused `Grammar`
+  autoload is gone.
+- The dependency floors: lutaml 0.12.36, mml 2.4.16, moxml 0.6.63,
+  parsanol 1.8.20, relaton 3.1.59, plurimath 0.12.24, yeptris 0.6.117.
+- CI runs the test matrix on Ruby 3.3, 3.4 and 4.0 (#277); the README
+  documents the Ractor contract.
+- The CHANGELOG carries the 1.2.16.2–1.2.20.10 entries that had been
+  skipped (#276).
+
 ## [1.2.20.10] - 2026-12-22
 
 ### Added
