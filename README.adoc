@@ -182,8 +182,10 @@ Call `AsciiChem.parse` once from the main Ractor first: it resolves the
 autoload tree and publishes the grammar handle and any bindings. A
 worker Ractor can then parse and render on its own — the text formats
 (`to_text`, `to_mathml`, `to_html`, `to_latex`, `to_svg`), SMILES,
-molfile, the linter, embedded math, and the wire form
-(`to_model_json` / `from_model_json`).
+molfile, the linter, embedded math (every plurimath release except
+0.12.25, whose worker-side `require_dependency` raises —
+plurimath/plurimath#758), and the wire form (`to_model_json` /
+`from_model_json`).
 
 Two paths still run through upstream class-level state and stay on the
 main Ractor for now: `to_cml` and `to_structural_svg`. On Ruby 3.3 the

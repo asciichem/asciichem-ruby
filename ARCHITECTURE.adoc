@@ -180,6 +180,33 @@ AsciiChem does not reinvent math typography. Anywhere math appears in
 chemistry (rate laws, equilibrium constants, Arrhenius expressions),
 Plurimath handles it.
 
+== Ractor boundary
+
+Ractor safety is a property of the architecture, not a helper: global
+read-only content is shared; context is not.
+
+- `AsciiChem::Global` holds the global read-only content: the tables
+  (bond kinds, arrows, brackets, cell labels, elements, valences,
+  citation profiles, CML handlers, the wire registry, the artifact
+  path) deep-frozen at load through `Global.freeze`, and the values
+  published explicitly from the main Ractor through `Global.publish` /
+  `Global[key]`: the native grammar handle (an immutable Integer;
+  Parsanol's handle entry keeps no shared Ruby-side state), the
+  chemomer FFI binding modules (stateless C entry points), and the
+  resolver / identifier / linter registries (copy-on-write: a worker
+  reads a frozen snapshot). A worker write raises.
+- `AsciiChem::Context` holds everything else per-Ractor and never
+  shares it: the PARG grammar and transform instances, the layout
+  backend (`Layout.backend =` configures the current Ractor only; nil
+  restores the built-in), the resolver cache, the diagnostic short
+  names. Each Ractor builds its own through `Context.fetch`.
+
+Call `AsciiChem.parse` once on the main Ractor before spawning
+workers: it resolves the autoload tree (Ruby 3.3 forbids autoload in a
+non-main Ractor) and publishes the grammar handle and the chemomer
+bindings. `to_cml` and `to_structural_svg` stay on the main Ractor
+for now (upstream class-level state).
+
 == Glossary
 
 [cols="1,3"]
