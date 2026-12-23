@@ -11,10 +11,8 @@ RSpec.describe "Ractor global content and context", if: defined?(Ractor) do
   # autoload inside a non-main Ractor).
   before(:all) do
     AsciiChem.parse("H_2O")
-    AsciiChem::Resolver
-    AsciiChem::Identifiers
-    AsciiChem::Resolver::Cache
-    AsciiChem::Engine::PargEngine
+    [AsciiChem::Resolver, AsciiChem::Identifiers,
+     AsciiChem::Resolver::Cache, AsciiChem::Engine::PargEngine].map(&:name)
   end
 
   # Ruby 4.0 removed Ractor#take in favour of #value.

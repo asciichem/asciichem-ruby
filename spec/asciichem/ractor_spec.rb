@@ -133,7 +133,7 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
   it "keeps a configured Layout backend in the Ractor that set it" do
     # Context: the configuration belongs to the Ractor that set it; a
     # worker builds the stateless built-in instead of reading it.
-    custom = Class.new { def layout(_molecule, algorithm:) = nil }.new
+    custom = Class.new { def layout(*) = nil }.new
     AsciiChem::Layout.backend = custom
     expect(AsciiChem::Layout.backend).to be(custom)
     r = Ractor.new { AsciiChem::Layout.backend.class.name }
