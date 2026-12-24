@@ -11,7 +11,7 @@ module AsciiChem
         def wire_type(name = nil)
           return @wire_type if name.nil?
 
-          @wire_type = name.to_s
+          @wire_type = Global.freeze(name.to_s)
           AsciiChem::Wire::REGISTRY[name.to_s] = self
         end
       end

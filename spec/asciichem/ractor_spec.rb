@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "tmpdir"
 
 # Ractor (actor-model) support: a worker Ractor parses and renders on
 # its own. The boundary is an architecture, not a helper — global
@@ -8,57 +9,46 @@ require "spec_helper"
 # tables and registries, plus the explicitly published grammar handle
 # and FFI bindings); context is not (AsciiChem::Context: the per-Ractor
 # grammar/transform instances, layout backend, resolver cache). The
-# main Ractor warms the autoload tree and publishes; a worker reads
-# the published content and builds its own context.
+# main Ractor warms through AsciiChem.warm_for_ractors! — it publishes
+# the first-use global content and resolves every lazily loaded
+# constant (Ruby 3.3 forbids autoload in a non-main Ractor); a worker
+# reads the published content and builds its own context.
 #
-# Still main-Ractor-only, upstream class-level state: to_cml
-# (chemicalml context registration) and to_structural_svg (elkrb
-# algorithm registry). The wire form (to_model_json /
-# from_model_json) runs in a worker. Embedded math is pending: it
-# passed on plurimath 0.12.24 and 0.12.25 regressed the worker-side
-# require (plurimath#758).
+# Still main-Ractor-only, upstream state: the elkrb-backed surfaces
+# (structural SVG, the laid molfile writer, the InChI identity pipe)
+# — claricle/elkrb#119; their examples below are gated on a capability
+# probe so they switch on when elkrb ships the fix. Live network
+# resolution in a worker needs Ruby 3.4+ (Timeout::State::GLOBAL_STATE
+# is non-shareable on 3.3 — #293); the offline transport is covered.
 RSpec.describe "Ractor support", if: defined?(Ractor) do
-  # Resolve the autoload tree in the MAIN Ractor first: a child
-  # Ractor's autoload request is serviced by main on Ruby 3.4+, and
-  # Ruby 3.3 forbids autoload inside a non-main Ractor outright
-  # ("require by autoload on non-main Ractor is not supported").
-  before(:all) do
-    warm = AsciiChem.parse("H_2O")
-    %i[to_text to_mathml to_html to_latex to_svg].each { |format| warm.public_send(format) }
-    AsciiChem::Linter.run(warm)
-    smiles = AsciiChem.parse_smiles("CCO")
-    smiles.to_smiles
-    AsciiChem.parse_molfile(smiles.to_molfile)
-    AsciiChem::Layout
-    AsciiChem.from_model_json(warm.to_model_json)
-    AsciiChem.parse("`x^2`").to_mathml
-    # Ruby 3.3 forbids autoload in a non-main Ractor; lutaml 0.12.39
-    # autoloads its serialization and XML-decision stack lazily
-    # (RuleValueExtractor, TypeError, CompiledRule, Xml::Decisions,
-    # Xml::Transformation, Xml::TransformationSupport, ... — the
-    # autoload tables of lutaml/model.rb and lutaml/xml/format.rb), so
-    # resolve every Lutaml::Model top-level and Lutaml::Xml (nested)
-    # autoload on the main Ractor first. lutaml 0.12.39 also registers
-    # one dangling autoload (Register::ModelTreeImporter), hence the
-    # rescue.
-    lutaml_warm = lambda do |mod, depth|
-      mod.constants(false).each do |name|
-        const = begin
-          mod.const_get(name)
-        rescue NameError, LoadError
-          next
-        end
-        lutaml_warm.call(const, depth - 1) if depth.positive? && const.is_a?(Module)
-      end
-    end
-    lutaml_warm.call(Lutaml::Model, 0)
-    lutaml_warm.call(Lutaml::Xml, 2)
-    AsciiChem::Context.main?
-  end
+  before(:all) { AsciiChem.warm_for_ractors! }
 
   # Ruby 4.0 removed Ractor#take in favour of #value.
   def ractor_result(ractor)
     ractor.respond_to?(:value) ? ractor.value : ractor.take
+  end
+
+  # The recorded PubChem exchange (spec/fixtures/resolver): the worker
+  # builds its own transport and cache from the fixture path, so no
+  # network is touched and nothing unshareable crosses the boundary.
+  resolver_fixture = File.expand_path("../fixtures/resolver/pubchem/aspirin.json", __dir__).freeze
+
+  # The chemomer engine: the precompiled gem's bundled cdylib, or
+  # CHEMOMER_LIB. nil without one (the engine examples skip).
+  let(:native_engine_lib) do
+    AsciiChem::ChemomerLib.resolve
+  rescue AsciiChem::Error
+    nil
+  end
+
+  # elkrb's class-level layout registry is not shareable yet
+  # (claricle/elkrb#119): probe the capability in a worker instead of
+  # pinning a version, so the layout examples switch on when it is.
+  let(:elkrb_in_worker) do
+    probe = Ractor.new { !Elkrb::Layout::AlgorithmRegistry.get("layered").nil? }
+    ractor_result(probe)
+  rescue Ractor::RemoteError
+    false
   end
 
   it "parses and renders in a non-main Ractor" do
@@ -112,10 +102,18 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     expect(ractor_result(text)).to eq(AsciiChem.parse_smiles("c1ccccc1").to_smiles)
   end
 
-  it "parses and writes a molfile in a Ractor" do
+  it "parses and writes a molfile with authored coordinates in a Ractor" do
+    # Authored x2/y2 coordinates ride verbatim — no layout is computed,
+    # so this path does not need elkrb (the laid writer is gated below).
     mol = AsciiChem.parse_smiles("CCO").to_molfile
     written = Ractor.new(mol) { |text| AsciiChem.parse_molfile(text).to_molfile }
     expect(ractor_result(written)).to eq(mol)
+  end
+
+  it "carries CML through a Ractor" do
+    cml = AsciiChem.parse("H_2O").to_cml
+    round_trip = Ractor.new(cml) { |xml| AsciiChem::Cml.parse(xml).to_text }
+    expect(ractor_result(round_trip)).to eq("H_2O")
   end
 
   it "runs the linter in a Ractor" do
@@ -129,6 +127,86 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     json = AsciiChem.parse("H_2O").to_model_json
     round_trip = Ractor.new(json) { |text| AsciiChem.from_model_json(text).to_model_json }
     expect(ractor_result(round_trip)).to eq(json)
+  end
+
+  it "resolves a substance through the resolver in a Ractor (recorded transport)" do
+    resolved = Ractor.new(resolver_fixture) do |path|
+      body = File.read(path).freeze
+      fetch = Struct.new(:body) do
+        def get(_url, _headers = {}) = body
+      end.new(body)
+      cache = AsciiChem::Resolver::Cache.new(dir: Dir.mktmpdir)
+      AsciiChem::Resolver.resolve(value: "aspirin", convention: "name",
+                                  fetch: fetch, cache: cache).preferred_name
+    end
+    expect(ractor_result(resolved)).to eq("2-acetyloxybenzoic acid")
+  end
+
+  it "builds citation bibitems in a Ractor (recorded transport)" do
+    sources = Ractor.new(resolver_fixture) do |path|
+      body = File.read(path).freeze
+      fetch = Struct.new(:body) do
+        def get(_url, _headers = {}) = body
+      end.new(body)
+      cache = AsciiChem::Resolver::Cache.new(dir: Dir.mktmpdir)
+      molecule = AsciiChem.parse('CC(=O)OC1=CC=CC=C1C(=O)O @name("aspirin") @cite("pubchem")').nodes.first
+      AsciiChem::Citation.for_molecule(molecule, cache: cache, fetch: fetch, sources: [:pubchem]).map(&:first)
+    end
+    expect(ractor_result(sources)).to eq(["pubchem"])
+  end
+
+  it "derives the RInChI lines from an RXNfile in a Ractor through the published binding" do
+    skip "needs the chemomer engine (CHEMOMER_LIB or the precompiled gem)" unless native_engine_lib
+
+    rxn = <<~RXN
+      $RXN
+      water-is-water
+        chemomer recording
+
+        1  1
+      $MOL
+
+        AsciiChem
+
+        1  0  0  0  0  0  0  0  0  0999 V2000
+         12.0000   12.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0  0
+      M  END
+      $MOL
+
+        AsciiChem
+
+        1  0  0  0  0  0  0  0  0  0999 V2000
+         12.0000   12.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0  0
+      M  END
+    RXN
+    rinchi = Ractor.new(rxn) do |text|
+      AsciiChem::Rinchi.derive_from_rxnfile(text, engine: AsciiChem::Rinchi::NativeEngine.new).rinchi
+    end
+    expect(ractor_result(rinchi)).to eq("RInChI=1.00.1S/H2O/h1H2<>H2O/h1H2/d+")
+  end
+
+  it "renders the structural SVG in a Ractor" do
+    skip "elkrb's layout registry is not Ractor-safe yet (claricle/elkrb#119)" unless elkrb_in_worker
+
+    svg = Ractor.new { AsciiChem.parse_smiles("CCO").to_structural_svg }
+    expect(ractor_result(svg)).to eq(AsciiChem.parse_smiles("CCO").to_structural_svg)
+  end
+
+  it "lays out a molfile in a Ractor" do
+    skip "elkrb's layout registry is not Ractor-safe yet (claricle/elkrb#119)" unless elkrb_in_worker
+
+    laid = Ractor.new { AsciiChem::Molfile.write(AsciiChem.parse_smiles("CCO").nodes.first) }
+    expect(ractor_result(laid)).to eq(AsciiChem::Molfile.write(AsciiChem.parse_smiles("CCO").nodes.first))
+  end
+
+  it "derives the InChI identity in a Ractor through the published binding" do
+    skip "needs the chemomer engine (CHEMOMER_LIB or the precompiled gem)" unless native_engine_lib
+    skip "elkrb's layout registry is not Ractor-safe yet (claricle/elkrb#119)" unless elkrb_in_worker
+
+    inchi = Ractor.new("CCO") do |smiles|
+      AsciiChem::Inchi::NativeEngine.new.identity(AsciiChem.parse_smiles(smiles).nodes.first).inchi
+    end
+    expect(ractor_result(inchi)).to eq("InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3")
   end
 
   # plurimath 0.12.25's require_dependency raises NoMethodError in every

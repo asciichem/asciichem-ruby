@@ -171,28 +171,51 @@ shared; context is not.**
   adapters, the identifier validators) are deep-frozen at load. The few
   values that cross the boundary after load are published explicitly
   from the main Ractor: the native grammar handle (an immutable
-  Integer; parsing through it keeps no shared Ruby-side state) and the
-  chemomer FFI binding modules (stateless C entry points).
+  Integer; parsing through it keeps no shared Ruby-side state), the
+  chemomer FFI binding modules (stateless C entry points), and the
+  adapter DSL configuration (source names, supported conventions).
 - **Context** (`AsciiChem::Context`) — everything else. The grammar and
   transform instances, the layout backend, the resolver cache and the
   diagnostic short names are per-Ractor: each Ractor builds its own,
   nothing is shared.
 
-Call `AsciiChem.parse` once from the main Ractor first: it resolves the
-autoload tree and publishes the grammar handle and any bindings. A
-worker Ractor can then parse and render on its own — the text formats
-(`to_text`, `to_mathml`, `to_html`, `to_latex`, `to_svg`), SMILES,
-molfile, the linter, embedded math (every plurimath release except
-0.12.25, whose worker-side `require_dependency` raises —
-plurimath/plurimath#758), and the wire form (`to_model_json` /
-`from_model_json`).
+Prepare workers with one call on the main Ractor:
 
-Two paths still run through upstream class-level state and stay on the
-main Ractor for now: `to_cml` and `to_structural_svg`. On Ruby 3.3 the
-autoload tree must be resolved on the main Ractor before workers start
-(the warm-up parse does that); for embedded math, lutaml 0.12.39's lazy
-XML/serialization autoloads must be resolved there too (no public warm
-API yet — lutaml/lutaml#1866; the ractor spec shows the sweep).
+[source,ruby]
+----
+AsciiChem.warm_for_ractors!            # main Ractor: publishes + resolves
+worker = Ractor.new("H_2O") { |text| AsciiChem.parse(text).to_mathml }
+----
+
+The warm publishes the first-use global content (one parse → the PARG
+grammar handle, the CML schema registration, the linter and wire
+registries, the chemomer FFI bindings when an engine resolves) and
+resolves every lazily loaded constant a worker may touch — Ruby 3.3
+forbids autoload inside a non-main Ractor — the gem's own autoload tree
+and lutaml's lazy serialization/XML autoloads (lutaml#1866). No network
+is touched. `warm_for_ractors!(embedded_math: false)` skips the
+embedded-math render path (its first use loads the Plurimath typed
+models, the slowest part of the warm) for processes that never render
+embedded math in a worker.
+
+A worker Ractor then runs on its own: the text formats (`to_text`,
+`to_mathml`, `to_html`, `to_latex`, `to_svg`), embedded math (every
+plurimath release except 0.12.25, whose worker-side `require_dependency`
+raises — plurimath/plurimath#758), CML (`to_cml`, `Cml.parse`), the wire
+form (`to_model_json` / `from_model_json`), SMILES, molfile round-trips
+with authored coordinates, the linter, resolver and citation over an
+injected transport or the cache, and the RInChI text edges.
+
+Still main-Ractor-only, upstream state:
+
+- the elkrb-backed layout surfaces — `to_structural_svg`,
+  `Molfile.write` with the default `layout: true`, and the InChI
+  identity pipe (it writes a laid molfile; the wedges carry the stereo)
+  — until elkrb's class-level layout registry is shareable
+  (claricle/elkrb#119);
+- a live network lookup inside a worker on Ruby 3.3 (the stdlib
+  `Timeout` state is non-shareable there — #293); resolve once on the
+  main Ractor, after which the cache serves workers.
 
 == Design
 

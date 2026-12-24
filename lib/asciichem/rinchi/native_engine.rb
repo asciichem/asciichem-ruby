@@ -46,6 +46,18 @@ module AsciiChem
         raise AsciiChem::Error, "chemomer native engine: #{@lib} is not readable"
       end
 
+      # reaction → RXN → the identity lines → Identity: the engine
+      # contract `Rinchi.identity_for` drives (the shape the binary
+      # engine answers). The keys cross headerless, as the binary's do.
+      def identity(reaction)
+        record = derive_from_rxnfile(AsciiChem::Rxn.write(reaction))
+        Identity.new(
+          rinchi: record.rinchi,
+          short_rinchikey: record.rinchikey.delete_prefix("Short-RInChIKey="),
+          long_rinchikey: record.long_key.delete_prefix("Long-RInChIKey=")
+        )
+      end
+
       # RXNfile → the five identity lines (engine-verbatim — the key
       # headers included), mirroring asciichem::rinchi's RinchiRecord.
       def derive_from_rxnfile(rxnfile)

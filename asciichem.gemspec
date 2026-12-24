@@ -39,7 +39,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mml", "~> 2.4.16"
   spec.add_dependency "moxml", "~> 0.6.63"
   spec.add_dependency "parsanol", "~> 1.8.20"
-  spec.add_dependency "relaton", "~> 3.1.59"
+  spec.add_dependency "relaton", "~> 3.1.66"
   spec.add_dependency "plurimath", "~> 0.12.24"
   spec.add_dependency "thor", "~> 1.5.0"
   spec.add_dependency "yeptris", "~> 0.6.117"

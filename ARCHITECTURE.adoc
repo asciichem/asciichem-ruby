@@ -201,11 +201,16 @@ read-only content is shared; context is not.
   restores the built-in), the resolver cache, the diagnostic short
   names. Each Ractor builds its own through `Context.fetch`.
 
-Call `AsciiChem.parse` once on the main Ractor before spawning
-workers: it resolves the autoload tree (Ruby 3.3 forbids autoload in a
-non-main Ractor) and publishes the grammar handle and the chemomer
-bindings. `to_cml` and `to_structural_svg` stay on the main Ractor
-for now (upstream class-level state).
+Call `AsciiChem.warm_for_ractors!` once on the main Ractor before
+spawning workers: it publishes the first-use global content (the PARG
+grammar handle, the CML schema registration, the linter and wire
+registries, the chemomer bindings when an engine resolves) and resolves
+every lazily loaded constant a worker may touch (Ruby 3.3 forbids
+autoload in a non-main Ractor) — the gem's autoload tree and lutaml's
+lazy serialization/XML autoloads (lutaml#1866). The elkrb-backed layout
+surfaces (`to_structural_svg`, the laid molfile writer and therefore
+the InChI identity pipe) stay on the main Ractor until elkrb's
+class-level layout registry is shareable (claricle/elkrb#119).
 
 == Glossary
 

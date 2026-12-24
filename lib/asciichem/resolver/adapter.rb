@@ -19,15 +19,17 @@ module AsciiChem
         # runs, so it cannot see the subclass configuration).
         # `register: false` for opt-in sources (NC-licensed): the
         # adapter exists but users must register it explicitly.
+        # Global read-only content (class-body DSL): the values are
+        # deep-frozen so worker Ractors can read them.
         def source_name(name = nil, register: true)
           return @source_name if name.nil?
 
-          @source_name = name.to_s
+          @source_name = Global.freeze(name.to_s)
           AsciiChem::Resolver.register(@source_name, self) if register
         end
 
         def supports(*conventions)
-          @supported_conventions = conventions.map(&:to_s)
+          @supported_conventions = Global.freeze(conventions.map(&:to_s))
         end
 
         def supported_conventions

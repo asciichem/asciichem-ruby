@@ -69,4 +69,81 @@ module AsciiChem
   def self.parse_molfile(text)
     Molfile.parse(text)
   end
+
+  # Prepares worker Ractors; call once on the main Ractor before
+  # spawning. Two things keep a worker from raising on first use:
+  #
+  # - The global content that publishes on first use is published here:
+  #   the PARG grammar handle (one parse), the CML schema registration,
+  #   the linter and wire registries, the chemomer FFI bindings when an
+  #   engine resolves.
+  # - Every lazily loaded constant a worker may touch is resolved, since
+  #   Ruby 3.3 forbids autoload inside a non-main Ractor: the gem's own
+  #   autoload tree and lutaml's lazy serialization/XML autoloads
+  #   (lutaml#1866). The loaders run first — they register those
+  #   constants — then the tree is resolved.
+  #
+  # No network is touched. +embedded_math: false+ skips the embedded-math
+  # render path — its first use loads the Plurimath typed models, the
+  # slowest part of the warm — for processes that never render embedded
+  # math in a worker. Returns self.
+  def self.warm_for_ractors!(embedded_math: true)
+    return self unless Ractor.current == Ractor.main
+
+    warm = parse("H_2O")
+    %i[to_text to_mathml to_html to_latex to_svg to_model_json to_cml].each do |format|
+      warm.public_send(format)
+    end
+    from_model_json(warm.to_model_json)
+    Yeptris::JSON.dump(Yeptris::JSON.load(warm.to_model_json))
+    Cml.parse(warm.to_cml)
+    parse("`x^2`").to_mathml if embedded_math
+    Linter.run(warm)
+    parse_smiles("CCO").to_smiles
+    parse_molfile(Molfile.write(parse_smiles("CCO").nodes.first))
+    Layout.layout(parse_smiles("CCO").nodes.first, algorithm: "depiction")
+    warm_native_engines
+
+    resolve_autoloads(AsciiChem, namespace: "AsciiChem", depth: nil)
+    resolve_autoloads(Yeptris, namespace: "Yeptris", depth: nil)
+    resolve_autoloads(Lutaml::Model, depth: 2)
+    resolve_autoloads(Lutaml::Xml, depth: 2)
+    self
+  end
+
+  # Deep-resolves a module's autoload entries. +namespace+ bounds the
+  # recursion to modules named under it; +depth+ bounds it by nesting
+  # (0 = this module only, nil = unbounded). A dangling autoload — a
+  # registered constant with no file behind it — is skipped.
+  def self.resolve_autoloads(mod, namespace: nil, depth: 0)
+    mod.constants(false).each do |name|
+      const = begin
+        mod.const_get(name)
+      rescue NameError, LoadError
+        next
+      end
+      next unless const.is_a?(Module)
+      next if namespace && !const.name.to_s.start_with?(namespace)
+      next unless depth.nil? || depth.positive?
+
+      resolve_autoloads(const, namespace: namespace, depth: depth && (depth - 1))
+    end
+    nil
+  end
+
+  # The chemomer FFI binding modules publish on the first engine call;
+  # without a resolvable engine there is nothing to publish (a worker
+  # then gets the usual install instruction).
+  def self.warm_native_engines
+    lib = ChemomerLib.resolve
+    return unless lib
+
+    Inchi::NativeEngine.new(lib: lib).identity(parse("O").nodes.first)
+    Rinchi.identity_for(parse("H-O-H -> H-O-H").nodes.first,
+                        engine: Rinchi::NativeEngine.new(lib: lib))
+    nil
+  rescue AsciiChem::Error
+    nil
+  end
+  private_class_method :resolve_autoloads, :warm_native_engines
 end

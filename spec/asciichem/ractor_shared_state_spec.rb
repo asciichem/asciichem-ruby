@@ -7,13 +7,9 @@ require "spec_helper"
 # artifact path, the chemomer FFI module) read from a worker, and the
 # per-Ractor context (the resolver cache default) built by it.
 RSpec.describe "Ractor global content and context", if: defined?(Ractor) do
-  # Resolve the autoload tree in the MAIN Ractor first (Ruby 3.3 forbids
-  # autoload inside a non-main Ractor).
-  before(:all) do
-    AsciiChem.parse("H_2O")
-    [AsciiChem::Resolver, AsciiChem::Identifiers,
-     AsciiChem::Resolver::Cache, AsciiChem::Engine::PargEngine].map(&:name)
-  end
+  # The main-Ractor warm publishes the global content and resolves the
+  # autoload tree (Ruby 3.3 forbids autoload inside a non-main Ractor).
+  before(:all) { AsciiChem.warm_for_ractors! }
 
   # Ruby 4.0 removed Ractor#take in favour of #value.
   def ractor_result(ractor)
