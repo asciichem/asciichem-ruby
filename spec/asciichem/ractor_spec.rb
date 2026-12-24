@@ -44,11 +44,18 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
   # elkrb's class-level layout registry is not shareable yet
   # (claricle/elkrb#119): probe the capability in a worker instead of
   # pinning a version, so the layout examples switch on when it is.
+  # The probe answers inside the worker — a Ractor that dies on the
+  # IsolationError is reported as an uncaught thread exception (and
+  # aborts the process on Ruby 3.4).
   let(:elkrb_in_worker) do
-    probe = Ractor.new { !Elkrb::Layout::AlgorithmRegistry.get("layered").nil? }
+    probe = Ractor.new do
+      begin
+        !Elkrb::Layout::AlgorithmRegistry.get("layered").nil?
+      rescue Ractor::IsolationError
+        false
+      end
+    end
     ractor_result(probe)
-  rescue Ractor::RemoteError
-    false
   end
 
   it "parses and renders in a non-main Ractor" do
