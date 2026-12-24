@@ -3,6 +3,39 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.13] - 2026-12-25
+
+### Added
+
+- `AsciiChem.warm_for_ractors!` — the main-Ractor warm-up that makes
+  every public surface run in worker Ractors: it publishes the
+  first-use global content (the PARG grammar handle, the CML schema
+  registration, the linter and wire registries, the chemomer FFI
+  bindings when an engine resolves), exercises the first-use loaders,
+  then deep-resolves the gem's autoload tree and lutaml's / yeptris's
+  lazy autoloads (Ruby 3.3 forbids autoload in a non-main Ractor). No
+  network; `embedded_math: false` skips the slowest part. Workers now
+  also run CML, the resolver and citation over a recorded transport or
+  the cache, and the RInChI text edges (#290). The elkrb-backed layout
+  surfaces (structural SVG, the laid molfile writer, the InChI
+  identity pipe) stay main-Ractor-only until claricle/elkrb#119 lands
+  (#292); a live network lookup in a worker needs Ruby 3.4+ (#293).
+- `Rinchi::NativeEngine#identity(reaction)` — the engine contract
+  `Rinchi.identity_for` drives, answering the binary engine's
+  `Identity` shape with headerless keys (#291).
+
+### Fixed
+
+- `Resolver::Adapter`'s class-body DSL values (`source_name`,
+  `supports`) are deep-frozen global content, so `Resolver.resolve` and
+  `Citation.for_molecule` run in worker Ractors (#289). The `relaton`
+  floor moves to `~> 3.1.66` (its Sanitizer tables became shareable
+  there).
+- The MathML graft restates the MathML namespace on every grafted
+  embedded-math node once the tree is assembled: moxml 0.6.65+ (Nokogiri
+  namespace reconciliation on attach) dropped the explicit declaration
+  the corpus golden carries.
+
 ## [1.2.20.12] - 2026-12-23
 
 ### Changed
