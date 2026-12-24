@@ -61,6 +61,17 @@ RSpec.describe AsciiChem::Rinchi::NativeEngine do
       expect(record.web_key).to eq('Web-RInChIKey=XLYOFNOQVPJJNPIXP-NUHFFFADPSCTJSA')
     end
 
+    it 'answers the engine contract Rinchi.identity_for drives (headerless keys)' do
+      reaction = AsciiChem.parse('H-O-H -> H-O-H').nodes.first
+      identity = AsciiChem::Rinchi.identity_for(reaction, engine: engine)
+      expect(identity).to be_a(AsciiChem::Rinchi::Identity)
+      expect(identity.rinchi).to eq('RInChI=1.00.1S/H2O/h1H2<>H2O/h1H2/d+')
+      expect(identity.short_rinchikey)
+        .to eq('SA-FUHFF-XLYOFNOQVP-XLYOFNOQVP-UHFFFADPSC-NUHFF-NUHFF-NUHFF-ZZZ')
+      expect(identity.long_rinchikey)
+        .to eq('SA-FUHFF-XLYOFNOQVPJJNP-UHFFFAOYSA-N--XLYOFNOQVPJJNP-UHFFFAOYSA-N')
+    end
+
     it 'derives the identifier line only from an RDfile' do
       # The RD edge exports the identifier only on this transport; the
       # other fields stay nil (the record carries what it provides).

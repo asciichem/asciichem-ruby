@@ -14,6 +14,9 @@ module AsciiChem
     # followed by a sibling atom, which loses the binding.
     class Mathml < Base
       MATHML_NS = "http://www.w3.org/1998/Math/MathML".freeze
+      # Marks the embedded-math host until the tree is assembled (see
+      # declare_grafted_namespaces); removed before serialization.
+      GRAFT_MARK = "data-aci-graft".freeze
 
       def initialize
         @doc = Moxml.new.create_document
@@ -28,6 +31,7 @@ module AsciiChem
         math.add_child(mrow)
         @doc.add_child(@doc.create_declaration("1.0", "UTF-8", nil))
         @doc.root = math
+        declare_grafted_namespaces
         # Native UTF-8 output preserves unicode arrow entities so specs
         # and downstream consumers see ⇌ and → instead of &#x21CC;.
         # Empty MathML elements are compacted back to <none/> form: the
@@ -222,7 +226,7 @@ module AsciiChem
         # is re-serialized by the framework before grafting — never
         # ad-hoc xpath surgery on the string.
         math = Mml.parse(em.formula.to_mathml, version: 3)
-        mrow = el("mrow")
+        mrow = el("mrow", GRAFT_MARK => "1")
         math.element_order.each do |entry|
           next unless entry.is_a?(Lutaml::Xml::Element)
 
@@ -238,6 +242,19 @@ module AsciiChem
         mrow
       rescue Mml::Error, Lutaml::Model::Error, Moxml::ParseError
         el("mrow")
+      end
+
+      # The corpus golden declares the MathML namespace on every
+      # grafted top-level node. Attaching a moved subtree reconciles
+      # its "redundant" default declarations away (moxml >= 0.6.65), and
+      # the embedded-math mrow is attached into the tree only after
+      # its graft — so the declaration is restated once the tree is
+      # assembled, on the hosts the graft marked.
+      def declare_grafted_namespaces
+        @doc.xpath("//*[@#{GRAFT_MARK}]").each do |host|
+          host.children.each { |node| node.add_namespace(nil, MATHML_NS) if node.element? }
+          host.remove_attribute(GRAFT_MARK)
+        end
       end
 
       def visit_text(text)
