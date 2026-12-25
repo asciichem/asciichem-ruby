@@ -101,6 +101,16 @@ module AsciiChem
         else
           raise Error, "HTTP #{response.code}: #{response.message}"
         end
+      rescue Ractor::IsolationError
+        # net/http opens its connection under Timeout on Ruby 3.3, and
+        # the stdlib Timeout state is not shareable there: a worker
+        # Ractor cannot open the socket (Ruby 3.4 lifted this).
+        raise Error,
+              'a live lookup needs the main Ractor on this Ruby ' \
+              "(#{RUBY_VERSION}): net/http opens the connection under " \
+              'Timeout, whose state a worker Ractor cannot read — resolve ' \
+              'once on the main Ractor and let the cache serve the workers, ' \
+              'or inject a fetch: transport'
       end
     end
   end

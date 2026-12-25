@@ -214,8 +214,9 @@ Still main-Ractor-only, upstream state:
   — until elkrb's class-level layout registry is shareable
   (claricle/elkrb#119);
 - a live network lookup inside a worker on Ruby 3.3 (the stdlib
-  `Timeout` state is non-shareable there — #293); resolve once on the
-  main Ractor, after which the cache serves workers.
+  `Timeout` state is non-shareable there — #293): the transport raises
+  an `AsciiChem::Error` saying so; resolve once on the main Ractor,
+  after which the cache serves workers.
 
 == Design
 
