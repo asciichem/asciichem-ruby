@@ -204,11 +204,10 @@ plurimath release except 0.12.25, whose worker-side `require_dependency`
 raises — plurimath/plurimath#758), CML (`to_cml`, `Cml.parse`), the wire
 form (`to_model_json` / `from_model_json`), SMILES, the molfile
 round-trip (authored coordinates, and the laid writer), the structural
-SVG and the InChI identity pipe (elkrb 2.0.3+ — its layout registry and
-option constants are shareable, claricle/elkrb#119; on an older elkrb
-in the supported range those three surfaces stay on the main Ractor),
-the linter, resolver and citation over an injected transport or the
-cache, and the RInChI text edges.
+SVG and the InChI identity pipe (the elkrb floor, 2.0.3, has the
+shareable layout registry — claricle/elkrb#119), the linter, resolver
+and citation over an injected transport or the cache, and the RInChI
+text edges.
 
 Still main-Ractor-only, upstream state:
 

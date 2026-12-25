@@ -209,9 +209,9 @@ every lazily loaded constant a worker may touch (Ruby 3.3 forbids
 autoload in a non-main Ractor) — the gem's autoload tree and lutaml's
 lazy serialization/XML autoloads (lutaml#1866). The elkrb-backed layout
 surfaces (`to_structural_svg`, the laid molfile writer and therefore
-the InChI identity pipe) run in a worker on elkrb 2.0.3+, whose layout
-registry and option constants are shareable (claricle/elkrb#119); on
-an older elkrb in the supported range they stay on the main Ractor.
+the InChI identity pipe) run in a worker: the elkrb floor (2.0.3) has
+the shareable layout registry and option constants
+(claricle/elkrb#119).
 The structural SVG's bond strategy table is global content
 (`BondRenderer::RENDERERS` through `Global.freeze` — a shallow
 `.freeze` leaves its Proc values unshareable).
