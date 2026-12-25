@@ -3,6 +3,20 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.17] - 2026-12-26
+
+### Changed
+
+- Ruby 4.1 joins the CI test matrix (#302): the leg is
+  `continue-on-error` until three upstream items land — parsanol's
+  4.1 MRI bundle (parsanol-ruby#736; without it the FFI tier lacks
+  `Native._register_grammar`), lutaml's 4.1.0-final platform build
+  (lutaml#1936), and `ruby/setup-ruby` listing 4.1.0 (the leg resolves
+  to the latest 4.1.x it knows, today the preview). The suite passes on
+  4.1.0 with parsanol and lutaml built from source (4410 examples, 0
+  failures), so the gem needs no code change. README states the Ruby
+  3.3–4.1 range.
+
 ## [1.2.20.16] - 2026-12-25
 
 ### Changed
