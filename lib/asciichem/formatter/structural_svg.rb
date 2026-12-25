@@ -256,7 +256,7 @@ module AsciiChem
         WEDGE_HALF = StructuralSvg::WEDGE_WIDTH / 2.0
         HASH_COUNT = StructuralSvg::HASH_DASH_COUNT
 
-        RENDERERS = {
+        RENDERERS = Global.freeze({
           single: ->(r) { [r.base_line] },
 
           # Aromatic bonds render as dashed lines (the inner-ring
@@ -325,7 +325,7 @@ module AsciiChem
             end
             nodes
           end
-        }.freeze
+        })
       end
       private_constant :BondRenderer
     end

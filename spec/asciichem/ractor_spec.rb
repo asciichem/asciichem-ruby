@@ -14,12 +14,13 @@ require "tmpdir"
 # constant (Ruby 3.3 forbids autoload in a non-main Ractor); a worker
 # reads the published content and builds its own context.
 #
-# Still main-Ractor-only, upstream state: the elkrb-backed surfaces
-# (structural SVG, the laid molfile writer, the InChI identity pipe)
-# — claricle/elkrb#119; their examples below are gated on a capability
-# probe so they switch on when elkrb ships the fix. Live network
-# resolution in a worker needs Ruby 3.4+ (Timeout::State::GLOBAL_STATE
-# is non-shareable on 3.3 — #293); the offline transport is covered.
+# The elkrb-backed surfaces (structural SVG, the laid molfile writer,
+# the InChI identity pipe) run in a worker on elkrb 2.0.3+, whose
+# layout registry is shareable (claricle/elkrb#119, fixed); their
+# examples below are gated on a capability probe because the gemspec's
+# range still admits older elkrb. Live network resolution in a worker
+# needs Ruby 3.4+ (Timeout::State::GLOBAL_STATE is non-shareable on
+# 3.3 — #293); the offline transport is covered.
 RSpec.describe "Ractor support", if: defined?(Ractor) do
   before(:all) { AsciiChem.warm_for_ractors! }
 
@@ -41,9 +42,10 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     nil
   end
 
-  # elkrb's class-level layout registry is not shareable yet
-  # (claricle/elkrb#119): probe the capability in a worker instead of
-  # pinning a version, so the layout examples switch on when it is.
+  # elkrb before 2.0.3 keeps a class-level layout registry that is not
+  # shareable (claricle/elkrb#119): probe the capability in a worker
+  # rather than pinning a version, so the layout examples run wherever
+  # the registry is shareable.
   # The probe answers inside the worker — a Ractor that dies on the
   # IsolationError is reported as an uncaught thread exception (and
   # aborts the process on Ruby 3.4).
@@ -193,14 +195,14 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
   end
 
   it "renders the structural SVG in a Ractor" do
-    skip "elkrb's layout registry is not Ractor-safe yet (claricle/elkrb#119)" unless elkrb_in_worker
+    skip "needs elkrb 2.0.3+ (shareable layout registry, claricle/elkrb#119)" unless elkrb_in_worker
 
     svg = Ractor.new { AsciiChem.parse_smiles("CCO").to_structural_svg }
     expect(ractor_result(svg)).to eq(AsciiChem.parse_smiles("CCO").to_structural_svg)
   end
 
   it "lays out a molfile in a Ractor" do
-    skip "elkrb's layout registry is not Ractor-safe yet (claricle/elkrb#119)" unless elkrb_in_worker
+    skip "needs elkrb 2.0.3+ (shareable layout registry, claricle/elkrb#119)" unless elkrb_in_worker
 
     laid = Ractor.new { AsciiChem::Molfile.write(AsciiChem.parse_smiles("CCO").nodes.first) }
     expect(ractor_result(laid)).to eq(AsciiChem::Molfile.write(AsciiChem.parse_smiles("CCO").nodes.first))
@@ -208,7 +210,7 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
 
   it "derives the InChI identity in a Ractor through the published binding" do
     skip "needs the chemomer engine (CHEMOMER_LIB or the precompiled gem)" unless native_engine_lib
-    skip "elkrb's layout registry is not Ractor-safe yet (claricle/elkrb#119)" unless elkrb_in_worker
+    skip "needs elkrb 2.0.3+ (shareable layout registry, claricle/elkrb#119)" unless elkrb_in_worker
 
     inchi = Ractor.new("CCO") do |smiles|
       AsciiChem::Inchi::NativeEngine.new.identity(AsciiChem.parse_smiles(smiles).nodes.first).inchi
