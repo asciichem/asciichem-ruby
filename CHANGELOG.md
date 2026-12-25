@@ -3,6 +3,22 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.15] - 2026-12-25
+
+### Fixed
+
+- The structural SVG refused to render in a worker Ractor even on
+  elkrb 2.0.3 (whose layout registry is now shareable,
+  claricle/elkrb#119): `Formatter::StructuralSvg::BondRenderer::RENDERERS`
+  was a shallowly frozen hash, so its strategy Procs stayed
+  unshareable and the first bond raised `Ractor::IsolationError`. The
+  table is now global content through `Global.freeze`
+  (`Ractor.make_shareable`). With elkrb 2.0.3 the three previously
+  gated surfaces — `to_structural_svg`, the laid molfile writer and
+  the InChI identity pipe — run in a worker; the Ractor spec examples
+  stay capability-gated because the gemspec's range still admits
+  older elkrb (#292). README and ARCHITECTURE follow.
+
 ## [1.2.20.14] - 2026-12-25
 
 ### Fixed
