@@ -3,6 +3,15 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.18] - 2026-12-26
+
+### Changed
+
+- The Ruby 4.1 CI leg is required: setup-ruby v1.350.0 lists Ruby 4.1.0
+  and parsanol 1.8.21.6 ships its 4.1 MRI bundle (ABI 8), and the leg
+  passes on 4.1.0 final (4410 examples, 0 failures). README drops the
+  informational note.
+
 ## [1.2.20.17] - 2026-12-26
 
 ### Changed
