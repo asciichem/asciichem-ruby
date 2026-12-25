@@ -34,7 +34,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "chemicalml", "~> 0.4.4"
-  spec.add_dependency "elkrb", "~> 2.0.2"
+  spec.add_dependency "elkrb", "~> 2.0.3"
   spec.add_dependency "lutaml", "~> 0.12.39"
   spec.add_dependency "mml", "~> 2.4.16"
   spec.add_dependency "moxml", "~> 0.6.63"
