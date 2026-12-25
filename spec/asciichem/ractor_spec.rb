@@ -227,6 +227,23 @@ RSpec.describe "Ractor support", if: defined?(Ractor) do
     expect(ractor_result(rendered)).to eq(expected_mathml)
   end
 
+  # net/http opens its connection under Timeout; the stdlib Timeout
+  # state became shareable in Ruby 3.4 (#293).
+  network_in_worker = Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.4")
+
+  it "explains a live lookup from a worker on Ruby 3.3 instead of raising the Timeout isolation error",
+     unless: network_in_worker do
+    explained = Ractor.new do
+      begin
+        AsciiChem::Resolver::NetFetch.new.get("https://pubchem.ncbi.nlm.nih.gov/")
+        "fetched"
+      rescue AsciiChem::Error => e
+        e.message
+      end
+    end
+    expect(ractor_result(explained)).to match(/needs the main Ractor on this Ruby/)
+  end
+
   it "keeps per-Ractor caches independent" do
     r = Ractor.new { AsciiChem::Context.main? }
     expect(ractor_result(r)).to be(false)
