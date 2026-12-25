@@ -18,14 +18,8 @@ env:
   ENGINE_REF: v1.1.18
 
 jobs:
-  # Ruby 4.1 stays informational (#302) until two upstream builds land —
-  # parsanol's 4.1 MRI bundle (parsanol-ruby#736; without it the FFI
-  # tier lacks Native._register_grammar) and lutaml's 4.1.0-final
-  # platform build (lutaml#1936) — and ruby/setup-ruby lists 4.1.0.
-  # Flip the leg to required then.
   test:
     runs-on: ubuntu-latest
-    continue-on-error: ${{ matrix.ruby == '4.1' }}
     strategy:
       fail-fast: false
       matrix:
