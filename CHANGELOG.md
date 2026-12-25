@@ -3,6 +3,18 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.14] - 2026-12-25
+
+### Fixed
+
+- A live resolver lookup from a worker Ractor on Ruby 3.3 raised the
+  stdlib's `Ractor::IsolationError` on `Timeout::State::GLOBAL_STATE`
+  (net/http opens its connection under `Timeout` there; Ruby 3.4 lifted
+  it). `Resolver::NetFetch` now raises an `AsciiChem::Error` that says
+  what to do — resolve once on the main Ractor and let the cache serve
+  the workers, or inject a `fetch:` transport (#293). Spec and README
+  follow.
+
 ## [1.2.20.13] - 2026-12-25
 
 ### Added
