@@ -202,17 +202,16 @@ A worker Ractor then runs on its own: the text formats (`to_text`,
 `to_mathml`, `to_html`, `to_latex`, `to_svg`), embedded math (every
 plurimath release except 0.12.25, whose worker-side `require_dependency`
 raises — plurimath/plurimath#758), CML (`to_cml`, `Cml.parse`), the wire
-form (`to_model_json` / `from_model_json`), SMILES, molfile round-trips
-with authored coordinates, the linter, resolver and citation over an
-injected transport or the cache, and the RInChI text edges.
+form (`to_model_json` / `from_model_json`), SMILES, the molfile
+round-trip (authored coordinates, and the laid writer), the structural
+SVG and the InChI identity pipe (elkrb 2.0.3+ — its layout registry and
+option constants are shareable, claricle/elkrb#119; on an older elkrb
+in the supported range those three surfaces stay on the main Ractor),
+the linter, resolver and citation over an injected transport or the
+cache, and the RInChI text edges.
 
 Still main-Ractor-only, upstream state:
 
-- the elkrb-backed layout surfaces — `to_structural_svg`,
-  `Molfile.write` with the default `layout: true`, and the InChI
-  identity pipe (it writes a laid molfile; the wedges carry the stereo)
-  — until elkrb's class-level layout registry is shareable
-  (claricle/elkrb#119);
 - a live network lookup inside a worker on Ruby 3.3 (the stdlib
   `Timeout` state is non-shareable there — #293): the transport raises
   an `AsciiChem::Error` saying so; resolve once on the main Ractor,
