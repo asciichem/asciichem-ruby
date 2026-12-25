@@ -34,9 +34,7 @@ Or install directly:
 $ gem install asciichem
 ----
 
-Ruby 3.3 through 4.1; the suite runs on each (the 4.1 leg is
-informational until parsanol and lutaml ship their 4.1 native builds —
-#302).
+Ruby 3.3 through 4.1; the suite runs on each.
 
 == Usage
 
