@@ -3,6 +3,17 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.16] - 2026-12-25
+
+### Changed
+
+- The `elkrb` floor is `~> 2.0.3` — the first release whose layout
+  registry and option constants are shareable (claricle/elkrb#119) —
+  so the structural SVG, the laid molfile writer and the InChI
+  identity pipe run in a worker Ractor on every elkrb in range. The
+  Ractor spec's capability probe for them is gone; the examples run
+  unconditionally.
+
 ## [1.2.20.15] - 2026-12-25
 
 ### Fixed
