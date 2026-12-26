@@ -3,6 +3,29 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.20] - 2026-12-26
+
+### Added
+
+- CI hardening (#309–#312): a `ruby-head` canary leg in the test
+  matrix (`continue-on-error`), a `published-smoke` job that installs
+  the released `asciichem` and `chemomer` gems from RubyGems in a clean
+  GEM_HOME on Ruby 3.3–4.1 and drives the library, CLI, native InChI
+  engine and a worker Ractor, a nightly readiness workflow
+  (`.github/workflows/nightly.yml`, fresh dependency resolution on 4.1
+  and `ruby-head`), and `benchmarks/ractor_benchmark.rb` (main Ractor
+  vs 2/4/8 workers; parallel parsing does not scale yet — the native
+  PARG parse holds the GVL, parsanol-ruby#773).
+
+### Fixed
+
+- The smoke jobs no longer pass `--force` to `gem install`: it bypasses
+  `required_ruby_version` and on 4.1 installed prism 2.3.0's platform
+  gem (capped `< 4.1.dev`), after which the installed CLI's
+  `Gem.finish_resolve` failed. The lutaml-model executable conflict
+  that originally required `--force` is gone (loc_marc 0.2.4 no longer
+  depends on lutaml-model).
+
 ## [1.2.20.19] - 2026-12-26
 
 ### Changed
