@@ -41,6 +41,13 @@ jobs:
         run: |
           echo "ASCIICHEM_CORPUS=$(pwd)/.asciichem-tests/corpus/fixtures" >> "$GITHUB_ENV"
           echo "ASCIICHEM_CORPUS_VERSION=${{ env.CORPUS_REF }}" >> "$GITHUB_ENV"
+      - name: Source builds on ruby-head
+        if: matrix.ruby == 'ruby-head'
+        # No precompiled extension exists for the dev ABI (parsanol and
+        # rhoella ship extension directories for released Rubies only);
+        # without this the platform gem falls into parsanol's FFI tier,
+        # which lacks Native._register_grammar (parsanol-ruby#775).
+        run: echo "BUNDLE_FORCE_RUBY_PLATFORM=true" >> "$GITHUB_ENV"
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
