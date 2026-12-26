@@ -40,16 +40,17 @@ end
 
 started = clock
 AsciiChem.warm_for_ractors!(embedded_math: false)
-puts format("Ruby %s, %d cores — warm_for_ractors!: %.2fs",
-            RUBY_VERSION, Etc.nprocessors, clock - started)
+puts format("Ruby %<ruby>s, %<cores>d cores — warm_for_ractors!: %<seconds>.2fs",
+            ruby: RUBY_VERSION, cores: Etc.nprocessors, seconds: clock - started)
 
 work = Array.new(ITERATIONS) { |index| INPUTS[index % INPUTS.size] }
 started = clock
 work.each { |text| AsciiChem.parse(text).to_text }
 sequential = clock - started
 
-puts format("%-22s %9s %9s", "workers", "wall", "speedup")
-puts format("%-22s %8.3fs %8.2fx", "main Ractor", sequential, 1.0)
+puts "workers                     wall   speedup"
+puts format("%<label>-22s %<wall>8.3fs %<speedup>8.2fx",
+            label: "main Ractor", wall: sequential, speedup: 1.0)
 
 [2, 4, 8].select { |count| count <= Etc.nprocessors }.each do |count|
   chunks = Ractor.make_shareable(work.each_slice((work.size + count - 1) / count).to_a)
@@ -61,5 +62,6 @@ puts format("%-22s %8.3fs %8.2fx", "main Ractor", sequential, 1.0)
   end
   ractors.each { |ractor| ractor_result(ractor) }
   wall = clock - started
-  puts format("%-22s %8.3fs %8.2fx", "#{count} Ractors", wall, sequential / wall)
+  puts format("%<label>-22s %<wall>8.3fs %<speedup>8.2fx",
+              label: "#{count} Ractors", wall: wall, speedup: sequential / wall)
 end
