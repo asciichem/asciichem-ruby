@@ -251,3 +251,11 @@ tag form. Validation:
   (22.8/7.2, 24.3/9.4), consistent with re-checks 8/9.
 - The unpublished v1.0.1 draft noted in re-check 9 is still
   untagged/unpublished; nothing to validate there yet.
+
+## Ractor scaling
+
+`bundle exec ruby benchmarks/ractor_benchmark.rb [iterations]` parses the
+same input set on the main Ractor and across 2/4/8 worker Ractors after
+`AsciiChem.warm_for_ractors!` (required first: a main-registered autoload
+constant is not visible in a worker on any of Ruby 3.3–4.1), and prints
+the wall time and speedup.
