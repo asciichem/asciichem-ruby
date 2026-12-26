@@ -1,0 +1,53 @@
+name: Nightly readiness
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Fresh dependency resolution on the newest Rubies (#311): no lock is
+  # committed, so `bundle install` resolves the released gems — a
+  # dependency that breaks a Ruby (parsanol 1.8.21.3 and lutaml 0.12.47
+  # did for Ruby 4.1) turns this red the day it ships.
+  readiness:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.ruby == 'ruby-head' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["4.1", "ruby-head"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Resolve the dependencies fresh
+        run: bundle install --jobs 4
+      - name: Install the engine (best effort)
+        run: gem install chemomer --no-document || true
+      - name: Smoke
+        run: |
+          bundle exec ruby -e '
+            require "asciichem"
+            f = AsciiChem.parse("2H_2 + O_2 -> 2H_2O")
+            abort "text" unless f.to_text == "2H_2 + O_2 -> 2H_2O"
+            abort "mathml" if f.to_mathml.empty?
+            abort "cml" unless AsciiChem::Cml.parse(f.to_cml).to_text == f.to_text
+            AsciiChem::Linter.run(f)
+            abort "smiles" unless AsciiChem.parse_smiles("CCO").to_smiles == "CCO"
+            abort "molfile" unless AsciiChem.parse_molfile(AsciiChem::Molfile.write(AsciiChem.parse_smiles("CCO").nodes.first)).to_smiles == "CCO"
+            AsciiChem.warm_for_ractors!(embedded_math: false)
+            w = Ractor.new { AsciiChem.parse("H_2O").to_text }
+            abort "ractor" unless (w.respond_to?(:value) ? w.value : w.take) == "H_2O"
+            begin
+              AsciiChem::Inchi::NativeEngine.new.identity(AsciiChem.parse("O").nodes.first)
+              puts "engine: ok"
+            rescue AsciiChem::Error => e
+              puts "engine unavailable: #{e.class}"
+            end
+            puts "nightly readiness smoke passed on #{RUBY_VERSION}"
+          '
