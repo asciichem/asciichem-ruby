@@ -3,6 +3,14 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.19] - 2026-12-26
+
+### Changed
+
+- The `lutaml` floor is `~> 0.12.48` — the first release whose platform
+  gems carry Ruby 4.1.0-final builds (lutaml#1945), so every dependency
+  of the gem installs precompiled on 4.1 (#302).
+
 ## [1.2.20.18] - 2026-12-26
 
 ### Changed
