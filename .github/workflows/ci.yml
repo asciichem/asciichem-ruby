@@ -129,10 +129,12 @@ jobs:
           GEM_HOME: ${{ runner.temp }}/gemhome
           GEM_PATH: ${{ runner.temp }}/gemhome
         run: |
-          # loc_marc 0.2.1 pulls lutaml-model, whose lutaml-lml-lsp
-          # executable collides with lutaml 0.12.30's; --force skips the
-          # executable-conflict check until that dependency is fixed.
-          gem install ./asciichem-*.gem --no-document --force
+          # No --force: it bypasses required_ruby_version, and on 4.1 that
+          # installs prism 2.3.0's platform gem (capped < 4.1.dev), after
+          # which the installed CLI's Gem.finish_resolve fails. The
+          # executable conflict that once needed --force is gone: loc_marc
+          # 0.2.4 no longer depends on lutaml-model.
+          gem install ./asciichem-*.gem --no-document
           gem install chemomer --no-document
       - name: Smoke the installed gem (library, CLI, native engine)
         env:
@@ -173,10 +175,7 @@ jobs:
           GEM_HOME: ${{ runner.temp }}/gemhome
           GEM_PATH: ${{ runner.temp }}/gemhome
         run: |
-          # loc_marc 0.2.1 pulls lutaml-model, whose lutaml-lml-lsp
-          # executable collides with lutaml's; --force skips the
-          # executable-conflict check until that dependency is fixed.
-          gem install asciichem --no-document --force
+          gem install asciichem --no-document
           gem install chemomer --no-document
           gem list --exact asciichem chemomer parsanol lutaml
       - name: Smoke the published gem (library, CLI, native engine, worker Ractor)
