@@ -259,3 +259,22 @@ same input set on the main Ractor and across 2/4/8 worker Ractors after
 `AsciiChem.warm_for_ractors!` (required first: a main-registered autoload
 constant is not visible in a worker on any of Ruby 3.3–4.1), and prints
 the wall time and speedup.
+
+Since parsanol 1.8.23.0 the native parse runs under
+`rb_thread_call_without_gvl` (parsanol-ruby#773), so the workers run in
+parallel. Measured by the `Ractor benchmark` workflow
+(`.github/workflows/ractor-benchmark.yml` — a clean 4-core ubuntu
+runner, Ruby 4.1.0, parsanol 1.8.26.1, 200 parses):
+
+```
+Ruby 4.1.0, 4 cores — warm_for_ractors!: 1.61s
+workers                     wall   speedup
+main Ractor               0.175s     1.00x
+2 Ractors                 0.075s     2.35x
+4 Ractors                 0.094s     1.86x
+```
+
+Before the GVL release (parsanol 1.8.22.0, 10 cores, 400 parses: main
+0.257s) the workers serialized — 2/4 Ractors 0.99x, 8 Ractors 0.77x.
+Re-check with `workflow_dispatch` on the workflow or run the script on a
+quiet machine.
