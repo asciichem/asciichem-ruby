@@ -1,0 +1,35 @@
+name: Ractor benchmark
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  # The Ractor scaling benchmark (#316): parse the same input set on the
+  # main Ractor and across 2/4/8 worker Ractors after
+  # AsciiChem.warm_for_ractors!, printing wall time and speedup. Since
+  # parsanol 1.8.23 the native parse runs under rb_thread_call_without_gvl
+  # (parsanol-ruby#773), so the workers can actually run in parallel;
+  # this job turns the scaling claim into a number anyone can re-check
+  # from a clean runner (the table also lands in the job summary).
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      - name: Run the Ractor scaling benchmark
+        run: |
+          bundle exec ruby benchmarks/ractor_benchmark.rb 200 | tee "$RUNNER_TEMP/benchmark.txt"
+          {
+            echo '### Ractor scaling benchmark (Ruby 4.1)'
+            echo '```'
+            cat "$RUNNER_TEMP/benchmark.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
