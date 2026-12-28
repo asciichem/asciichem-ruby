@@ -3,6 +3,21 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.21] - 2026-12-28
+
+### Changed
+
+- Dependency floors raised to the latest releases (#319): chemicalml
+  0.4.6, elkrb 2.0.5, lutaml 0.12.56, mml 2.4.24, moxml 0.6.84,
+  parsanol 1.8.26 (the GVL release), relaton 3.1.69, plurimath 0.12.39,
+  yeptris 0.6.120.
+- Worker Ractors now scale: since parsanol 1.8.23 the native parse runs
+  under `rb_thread_call_without_gvl` (parsanol-ruby#773). Measured from
+  a clean 4-core runner (Ruby 4.1.0, parsanol 1.8.26.1, 200 parses):
+  2 Ractors 2.35×, 4 Ractors 1.86×; the `Ractor benchmark` workflow
+  (`workflow_dispatch` + weekly) runs the same benchmark from CI
+  (#316–#318, benchmarks/README.md).
+
 ## [1.2.20.20] - 2026-12-26
 
 ### Added
@@ -14,8 +29,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   engine and a worker Ractor, a nightly readiness workflow
   (`.github/workflows/nightly.yml`, fresh dependency resolution on 4.1
   and `ruby-head`), and `benchmarks/ractor_benchmark.rb` (main Ractor
-  vs 2/4/8 workers; parallel parsing does not scale yet — the native
-  PARG parse holds the GVL, parsanol-ruby#773).
+  vs 2/4/8 workers; parallel parsing did not scale yet — the native
+  PARG parse held the GVL, parsanol-ruby#773 (fixed in 1.2.20.21).
 
 ### Fixed
 
