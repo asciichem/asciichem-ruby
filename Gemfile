@@ -12,5 +12,5 @@ group :development do
   gem "rake", "~> 13.4"
   gem "rspec", "~> 3.13"
   gem "rubocop", "~> 1.93", require: false
-  gem "simplecov", "~> 1.4", require: false
+  gem "simplecov", "~> 1.3", require: false
 end
