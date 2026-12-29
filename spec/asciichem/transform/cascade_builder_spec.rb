@@ -37,7 +37,7 @@ RSpec.describe AsciiChem::Engine::PargEngine::Transform::CascadeBuilder do
       { arrow: { kind: "<=>", above: nil, below: "400C" }, products: product }
     )
     expect(cascade.steps.last.conditions.below).to eq("400C")
-    expect(cascade.to_text).to eq("A -> B <=>[400C] C")
+    expect(cascade.to_text).to eq("A -> B <=>[][400C] C")
   end
 
   it "parses multi-leg cascades end-to-end under the active engine" do

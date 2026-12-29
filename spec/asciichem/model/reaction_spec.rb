@@ -33,4 +33,22 @@ RSpec.describe AsciiChem::Model::Reaction do
       expect(conds.below).to eq("400°C")
     end
   end
+
+  describe "below-only conditions (#334)" do
+    it "parses the empty above bracket as no above condition" do
+      reaction = AsciiChem.parse("A <=>[][only-below] B").nodes.first
+      expect(reaction.conditions.above).to be_nil
+      expect(reaction.conditions.below).to eq("only-below")
+    end
+
+    it "round-trips canonical text with the empty above bracket kept" do
+      source = "A <=>[][only-below] B"
+      expect(AsciiChem.parse(source).to_text).to eq(source)
+    end
+
+    it "round-trips a cascade step with a below-only condition" do
+      source = "A <=>[][only-below] B -> C"
+      expect(AsciiChem.parse(source).to_text).to eq(source)
+    end
+  end
 end

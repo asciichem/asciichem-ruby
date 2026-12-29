@@ -121,9 +121,7 @@ module AsciiChem
         conds = reaction.conditions
         return "#{left} #{arrow} #{right}" unless conds
 
-        above = conds.above ? "[#{conds.above}]" : ""
-        below = conds.below ? "[#{conds.below}]" : ""
-        "#{left} #{arrow}#{above}#{below} #{right}"
+        "#{left} #{arrow}#{condition_brackets(conds)} #{right}"
       end
 
       def visit_reaction_cascade(cascade)
@@ -259,9 +257,22 @@ module AsciiChem
         conds = reaction.conditions
         return arrow unless conds
 
-        above = conds.above ? "[#{conds.above}]" : ""
+        "#{arrow}#{condition_brackets(conds)}"
+      end
+
+      # A below-only condition keeps an empty above bracket: a single
+      # `[below]` bracket parses as the above condition (#334).
+      def condition_brackets(conds)
+        above =
+          if conds.above
+            "[#{conds.above}]"
+          elsif conds.below
+            "[]"
+          else
+            ""
+          end
         below = conds.below ? "[#{conds.below}]" : ""
-        "#{arrow}#{above}#{below}"
+        "#{above}#{below}"
       end
     end
   end

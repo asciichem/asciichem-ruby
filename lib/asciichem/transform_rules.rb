@@ -965,9 +965,9 @@ module AsciiChem
   
         def condition_text(node)
           return nil if node.nil?
-  
+
           text = node.is_a?(Hash) ? node[:text] : node
-          text&.to_s
+          text.is_a?(Array) && text.empty? ? nil : text&.to_s # empty bracket (#334)
         end
   
         def as_terms(side)
