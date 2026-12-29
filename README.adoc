@@ -1,4 +1,5 @@
 = AsciiChem
+image:https://api.securityscorecards.dev/projects/github.com/asciichem/asciichem-ruby/badge[OpenSSF Scorecard,link=https://scorecard.dev/viewer/?uri=github.com/asciichem/asciichem-ruby]
 
 AsciiChem is an ASCII syntax for representing chemistry: atoms, molecules,
 bonds, reactions, electron configurations, and embedded mathematics. It
