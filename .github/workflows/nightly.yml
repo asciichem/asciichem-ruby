@@ -56,3 +56,7 @@ jobs:
             end
             puts "nightly readiness smoke passed on #{RUBY_VERSION}"
           '
+      - name: Mutation fuzz
+        # #322: seeded mutations of the fuzz corpus must parse or raise
+        # ParseError cleanly — any other exception is a bug.
+        run: FUZZ_ITERATIONS=2000 bundle exec ruby scripts/fuzz_mutate.rb
