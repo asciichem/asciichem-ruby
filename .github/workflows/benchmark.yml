@@ -1,0 +1,32 @@
+name: Benchmark
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 2"
+
+permissions:
+  contents: read
+
+jobs:
+  # The shared-workload benchmark (#185): parse and parse + to_text
+  # over the ten inputs every runtime pins (benchmarks/README.md),
+  # measured on a clean runner; the numbers feed the site's
+  # performance guide (guides/performance).
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      - name: Run the shared-workload benchmark
+        run: |
+          bundle exec ruby benchmarks/workload.rb | tee "$RUNNER_TEMP/benchmark.txt"
+          {
+            echo '### Shared workload benchmark (Ruby 4.1)'
+            echo '```'
+            cat "$RUNNER_TEMP/benchmark.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
