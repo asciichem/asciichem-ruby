@@ -3,6 +3,16 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.23] - 2026-12-30
+
+### Changed
+
+- Dependency floors raised to the magnus 0.9.5 train (#328): parsanol
+  1.8.33.1 (magnus 0.9.5 from crates.io — the Ruby 4.1 64-bit Windows
+  `rb_len_t` fix upstream, dropping the vendored 0.9.4 patch), lutaml
+  0.12.63 (magnus 0.9.5), moxml 0.6.88, plurimath 0.12.41, relaton
+  3.1.70, yeptris 0.6.121.
+
 ## [1.2.20.22] - 2026-12-29
 
 ### Fixed
