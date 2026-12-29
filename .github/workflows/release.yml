@@ -15,8 +15,9 @@ jobs:
     # is repository asciichem/asciichem-ruby + workflow release.yml, with
     # no environment — so this job must not claim one.
     permissions:
-      contents: read
-      id-token: write
+      contents: write      # GitHub Release for the tag (#330)
+      id-token: write      # RubyGems trusted publishing + provenance
+      attestations: write  # build-provenance attestation (#330)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,18 +35,52 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
-      # CI never pushes to git (read-only contents). `rake release`
-      # attempts `git push origin main` after publishing unless the
-      # version tag already exists locally — bundler then prints
-      # "Tag vX has already been created" and skips its git stage
+      # `rake release` attempts `git push origin main` after publishing
+      # unless the version tag already exists locally — bundler then
+      # prints "Tag vX has already been created" and skips its git stage
       # entirely (this is how 0.29.0/0.29.1 released). Pre-create the
-      # tag so the gem push is the only remote operation; tags on the
-      # remote remain the maintainer's.
+      # tag so the gem push is the only operation release-gem does.
       - name: Pre-create the release tag (skips rake's git stage)
         run: git tag "v${{ inputs.version }}"
       # Builds and pushes using the GitHub OIDC identity — no API keys.
+      # The gem it built stays in pkg/ — the exact bytes RubyGems got.
       - uses: rubygems/release-gem@v1
+      # Release integrity (#330): attest the pushed gem's build
+      # provenance (gh attestation verify), generate a CycloneDX SBOM,
+      # and publish both on the GitHub Release for the tag.
+      - name: Attest the gem's build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: pkg/*.gem
+      - name: Generate SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom.cyclonedx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # Release notes: the CHANGELOG section for this version.
+          awk -v ver="$VERSION" '
+            index($0, "## [" ver "]") == 1 { on = 1 }
+            on && index($0, "## [") == 1 && index($0, "## [" ver "]") != 1 { exit }
+            on { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md" || printf 'Release %s\n' "$VERSION" > "$RUNNER_TEMP/notes.md"
+          sha256sum pkg/asciichem-"$VERSION".gem sbom.cyclonedx.json > checksums.txt
+          gh release create "v$VERSION" \
+            --target "$(git rev-parse HEAD)" \
+            --title "asciichem $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            pkg/asciichem-"$VERSION".gem sbom.cyclonedx.json checksums.txt
       - name: Summary
         run: |
           echo "Released asciichem ${{ inputs.version }} to RubyGems"
           echo "https://rubygems.org/gems/asciichem"
+          echo "GitHub Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${{ inputs.version }}"
+          echo "Verify: gh attestation verify pkg/asciichem-${{ inputs.version }}.gem --repo ${GITHUB_REPOSITORY}"
