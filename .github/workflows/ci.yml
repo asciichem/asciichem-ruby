@@ -203,3 +203,32 @@ jobs:
             abort "worker MathML differs" unless mathml == AsciiChem.parse("2H_2 + O_2 -> 2H_2O").to_mathml
             puts "published-gem smoke passed on #{RUBY_VERSION}: #{identity.inchikey}"
           '
+
+  # macOS + Windows smoke legs (#321): the ubuntu matrix runs the full
+  # suite; this drives the checkout on the other platforms — bundle
+  # install of the native gems, the parse/render round-trips, the CML
+  # channel and the CLI.
+  os-smoke:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      - name: Smoke (library + CLI)
+        shell: bash
+        run: |
+          bundle exec ruby -e '
+            require "asciichem"
+            f = AsciiChem.parse("2H_2 + O_2 -> 2H_2O")
+            abort "text roundtrip" unless f.to_text == "2H_2 + O_2 -> 2H_2O"
+            abort "empty mathml" if f.to_mathml.empty?
+            abort "cml roundtrip" unless AsciiChem::Cml.parse(f.to_cml).to_text == f.to_text
+            puts "ruby os smoke passed on #{RUBY_PLATFORM} (Ruby #{RUBY_VERSION})"
+          '
+          test "$(bundle exec ruby exe/asciichem convert -i "H_2O" -t text)" = "H_2O"
