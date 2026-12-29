@@ -224,6 +224,19 @@ Still main-Ractor-only, upstream state:
 See link:ARCHITECTURE.adoc[] and the specification at
 https://www.asciichem.org[].
 
+== Release integrity
+
+Every release is published to RubyGems through GitHub OIDC trusted
+publishing (no stored credentials). The GitHub Release for the tag
+carries the built gem, a CycloneDX SBOM (`sbom.cyclonedx.json`), and
+the build-provenance attestation. Verify a downloaded gem with GitHub's
+attestation CLI:
+
+[source,sh]
+----
+gh attestation verify asciichem-<version>.gem --repo asciichem/asciichem-ruby
+----
+
 == License
 
 BSD-2-Clause. See link:LICENSE[LICENSE].
