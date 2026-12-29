@@ -3,6 +3,15 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.22] - 2026-12-29
+
+### Fixed
+
+- Invalid embedded AsciiMath (for example `` `K_c = P]/[R]` ``) now
+  raises `AsciiChem::ParseError` instead of leaking Plurimath's raw
+  `Parslet::ParseFailed` — caught by the nightly mutation fuzz; the
+  wire path (`from_model_json`) raises the same error (#326).
+
 ## [1.2.20.21] - 2026-12-28
 
 ### Changed
