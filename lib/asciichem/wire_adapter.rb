@@ -506,7 +506,7 @@ module AsciiChem
 
       def embedded_math_from_wire(wire)
         AsciiChem::Model::EmbeddedMath.new(
-          formula: Plurimath::Asciimath.new(wire.source).to_formula,
+          formula: AsciiChem::Model::EmbeddedMath.parse_math(wire.source),
           source: wire.source
         )
       end

@@ -45,7 +45,7 @@ module AsciiChem
       # -- embedded math ---------------------------------------------------
   
       rule(math_source: simple(:source)) do
-        formula = Plurimath::Asciimath.new(source.to_s).to_formula
+        formula = Model::EmbeddedMath.parse_math(source)
         Model::EmbeddedMath.new(formula: formula, source: source.to_s)
       end
   

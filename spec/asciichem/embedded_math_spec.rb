@@ -29,4 +29,17 @@ RSpec.describe "embedded Plurimath math" do
     expect(mathml).to include("<mi>x</mi>")
     expect(mathml).to include("<mn>2</mn>")
   end
+
+  # The nightly mutation fuzz (scripts/fuzz_mutate.rb) caught a raw
+  # Parslet::ParseFailed leaking out of Plurimath on a mutated math run.
+  it "raises ParseError — not the raw Plurimath exception — on invalid AsciiMath" do
+    expect { AsciiChem.parse("`K_c = P]/[R]`") }
+      .to raise_error(AsciiChem::ParseError, /not valid AsciiMath/)
+  end
+
+  it "raises ParseError from the wire path on invalid AsciiMath" do
+    json = '{"type":"formula","nodes":[{"type":"embedded-math","source":"K_c = P]/[R]"}]}'
+    expect { AsciiChem.from_model_json(json) }
+      .to raise_error(AsciiChem::ParseError, /not valid AsciiMath/)
+  end
 end
