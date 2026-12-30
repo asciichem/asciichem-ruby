@@ -49,7 +49,7 @@ RSpec.describe "beyond-formula edges" do
     ["mechanism{step1: A -> B | }", "mechanism{\n  step1: A -> B\n}"],
     ["mechanism{step1: A -> B | flow: }", "mechanism{\n  step1: A -> B\n}"],
     ["mechanism{step1: }", "mechanism{\n  step1: \n}"],
-    ["mechanism{: A -> B}", "mechanism{\n  : A -> B\n}"],
+    ["mechanism{: A -> B}", "mechanism{\n  : A -> B\n}"]
   ]
   rejects = [
     "mechanism{step1: A | | flow: B > C}",
@@ -58,7 +58,7 @@ RSpec.describe "beyond-formula edges" do
     "mechanism{step1: A -> B | bad: x}",
     "spectrum[nmr]{1.2}",
     "spectrum[nmr]{\"\"}",
-    "calc(b3lyp){energy}",
+    "calc(b3lyp){energy}"
   ]
 
   cases.each do |source, expected|
