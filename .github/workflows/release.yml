@@ -54,6 +54,21 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: pkg/*.gem
+      # The SLSA provenance statement as a release asset (the
+      # in-toto payload of the attestation above), so the release
+      # carries its provenance file directly.
+      - name: Export SLSA provenance (intoto.jsonl)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gem="pkg/asciichem-${VERSION}.gem"
+          digest="sha256:$(sha256sum "$gem" | cut -d' ' -f1)"
+          out="asciichem-${VERSION}.gem.intoto.jsonl"
+          gh api "repos/${GITHUB_REPOSITORY}/attestations/${digest}" \
+            --jq '.attestations[].bundle.dsseEnvelope.payload' \
+            | head -n 1 | base64 -d > "$out"
+          jq -e '.predicateType and .subject' "$out" > /dev/null
       - name: Generate SBOM (CycloneDX)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
@@ -79,7 +94,8 @@ jobs:
             --target "$(git rev-parse HEAD)" \
             --title "asciichem $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            pkg/asciichem-"$VERSION".gem sbom.cyclonedx.json checksums.txt
+            pkg/asciichem-"$VERSION".gem sbom.cyclonedx.json checksums.txt \
+            "asciichem-${VERSION}.gem.intoto.jsonl"
       - name: Summary
         run: |
           echo "Released asciichem ${{ inputs.version }} to RubyGems"
