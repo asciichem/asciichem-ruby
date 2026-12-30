@@ -163,6 +163,22 @@ TypeScript and Python claim the same levels they pass; see their
 READMEs and the https://www.asciichem.org/guides/conformance-levels/[levels
 document].
 
+== Resource limits
+
+Untrusted input is capped before the parser runs (issue
+https://github.com/asciichem/asciichem-rs/issues/144[asciichem-rs#144]):
+
+[cols="3,2,3"]
+|===
+| limit | value | constant
+| input size | 1 MiB | `AsciiChem::Limits::MAX_INPUT_BYTES`
+| bracket nesting depth | 32 | `AsciiChem::Limits::MAX_NESTING_DEPTH`
+|===
+
+A violation raises `AsciiChem::LimitError` (a `ParseError` subclass) with the
+message `input limit exceeded: ...`. The nesting scan skips quoted text and
+backtick math; SMILES and molfile inputs are size-capped only.
+
 == Threads and Ractors
 
 The Ractor boundary follows one rule: **global read-only content is
