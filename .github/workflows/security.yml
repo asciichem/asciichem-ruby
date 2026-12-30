@@ -5,8 +5,7 @@ on:
     - cron: "23 5 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: read-all
 
 jobs:
   # Dependency vulnerability scan (#329): bundler-audit resolves a fresh
@@ -15,8 +14,10 @@ jobs:
   # database. A known advisory fails the run.
   bundler-audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.1"

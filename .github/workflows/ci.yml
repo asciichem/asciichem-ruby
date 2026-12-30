@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
 
+permissions: read-all
+
 env:
   # Hermetic CI: the corpus ref is pinned, never floating. Bump this
   # one line deliberately with each corpus release (the tag carries
@@ -24,15 +26,17 @@ jobs:
   # the previews.
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     continue-on-error: ${{ matrix.ruby == 'ruby-head' }}
     strategy:
       fail-fast: false
       matrix:
         ruby: ["3.3", "3.4", "4.0", "4.1", "ruby-head"]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Clone conformance corpus (asciichem-tests)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: asciichem/asciichem-tests
           ref: ${{ env.CORPUS_REF }}
@@ -55,7 +59,7 @@ jobs:
       - run: bundle exec rspec
       - name: Publish conformance report
         if: matrix.ruby == '3.4'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: conformance
           path: conformance.json
@@ -66,8 +70,10 @@ jobs:
   # new offense classes fail the job.
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
@@ -83,37 +89,41 @@ jobs:
   # writer's own laid molfile back through the engine here.
   inchi-posture:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Clone conformance corpus (asciichem-tests)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: asciichem/asciichem-tests
           ref: ${{ env.CORPUS_REF }}
           path: .asciichem-tests
       - name: Clone the identity corpus (inchi-tests)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: chemomer/inchi-tests
           ref: ${{ env.INCHI_TESTS_REF }}
           path: .inchi-tests
       - name: Point the suite at the corpora and record their versions
         run: |
-          echo "ASCIICHEM_CORPUS=$(pwd)/.asciichem-tests/corpus/fixtures" >> "$GITHUB_ENV"
-          echo "ASCIICHEM_CORPUS_VERSION=${{ env.CORPUS_REF }}" >> "$GITHUB_ENV"
-          echo "ASCIICHEM_INCHI_TESTS=$(pwd)/.inchi-tests" >> "$GITHUB_ENV"
+          {
+            echo "ASCIICHEM_CORPUS=$(pwd)/.asciichem-tests/corpus/fixtures"
+            echo "ASCIICHEM_CORPUS_VERSION=${{ env.CORPUS_REF }}"
+            echo "ASCIICHEM_INCHI_TESTS=$(pwd)/.inchi-tests"
+          } >> "$GITHUB_ENV"
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
           bundler-cache: true
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Build the chemomer cdylib at ${{ env.ENGINE_REF }}
         run: |
           git clone --depth 1 --branch "$ENGINE_REF" https://github.com/chemomer/chemomer engine
           cargo build --release --manifest-path engine/Cargo.toml
       - name: Point CHEMOMER_LIB at the built cdylib
         run: |
-          lib=$(ls engine/target/release/libchemomer.dylib engine/target/release/libchemomer.so 2>/dev/null | head -1)
+          lib=$(find engine/target/release -maxdepth 1 \( -name libchemomer.dylib -o -name libchemomer.so \) | head -1)
           echo "CHEMOMER_LIB=$PWD/$lib" >> "$GITHUB_ENV"
       - run: bundle exec rspec
 
@@ -124,8 +134,10 @@ jobs:
   # engine resolving the gem-bundled cdylib with CHEMOMER_LIB unset.
   installed-smoke:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
@@ -169,6 +181,8 @@ jobs:
   # the day it ships. Nothing here is built from the checkout.
   published-smoke:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -210,12 +224,14 @@ jobs:
   # channel and the CLI.
   os-smoke:
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.1"

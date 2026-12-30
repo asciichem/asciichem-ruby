@@ -5,8 +5,7 @@ on:
   schedule:
     - cron: "41 4 * * 1"
 
-permissions:
-  contents: read
+permissions: read-all
 
 jobs:
   # The Ractor scaling benchmark (#316): parse the same input set on the
@@ -18,8 +17,10 @@ jobs:
   # from a clean runner (the table also lands in the job summary).
   benchmark:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.1"
