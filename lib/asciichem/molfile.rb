@@ -19,6 +19,7 @@ module AsciiChem
     class << self
       # Parses a V2000 molfile into a Model::Molecule.
       def parse(text)
+        Limits.check!(text, nesting: false)
         Parser.new(text).parse
       end
 
