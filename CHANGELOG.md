@@ -3,6 +3,16 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.24] - 2026-12-30
+
+### Fixed
+
+- Below-only reaction conditions render canonically as `[][below]`
+  (`A <=>[][only-below] B`): an empty above bracket is an absent
+  condition, not the literal text `[]`, and the Text formatter keeps
+  the empty above bracket so the below side survives a re-parse — both
+  for reactions and cascade leg arrows (#334, #335).
+
 ## [1.2.20.23] - 2026-12-30
 
 ### Changed
