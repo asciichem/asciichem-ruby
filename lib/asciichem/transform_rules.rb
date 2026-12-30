@@ -23,8 +23,23 @@ module AsciiChem
           s = value.to_s.strip
           s.empty? ? nil : s
         end
+
+        # `a=1,b=2` pairs: trimmed, split at the first `=` (a later `=`
+        # stays in the value), keys trimmed, empty keys skipped. A pair
+        # without `=` keeps a nil value; `k=` keeps the empty string.
+        def parse_params(str)
+          return {} unless str
+
+          str.split(',').each_with_object({}) do |pair, memo|
+            key, val = pair.strip.split('=', 2)
+            key = key&.strip
+            next if key.nil? || key.empty?
+
+            memo[key] = val&.strip
+          end
+        end
       end
-  
+
       # -- top level --------------------------------------------------------
   
       rule(formula: subtree(:subtree)) do
@@ -389,19 +404,10 @@ module AsciiChem
         end
   
         private
-  
-        def parse_params(str)
-          return {} unless str
-  
-          str.split(',').each_with_object({}) do |pair, memo|
-            key, val = pair.strip.split('=', 2)
-            memo[key] = val&.strip if key
-          end
-        end
-  
+
         def parse_atoms(str)
           return [] unless str
-  
+
           formula = AsciiChem.parse(str)
           formula.nodes.flat_map do |node|
             next [] unless node.is_a?(Model::Molecule)
@@ -431,16 +437,7 @@ module AsciiChem
         end
   
         private
-  
-        def parse_params(str)
-          return {} unless str
-  
-          str.split(',').each_with_object({}) do |pair, memo|
-            key, val = pair.strip.split('=', 2)
-            memo[key] = val&.strip if key
-          end
-        end
-  
+
         def parse_peaks(str)
           return [] unless str
   
