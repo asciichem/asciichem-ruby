@@ -3,6 +3,16 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.25] - 2026-12-30
+
+### Fixed
+
+- Crystal and spectrum parameter strings trim their keys and skip
+  empty keys: `crystal( a = 1 )` parses as `a=1` and
+  `spectrum[nmr](=1)` carries no parameter — the cross-runtime
+  parameter contract settled by the differential fuzz. The two
+  builders now share one `parse_params` (#338).
+
 ## [1.2.20.24] - 2026-12-30
 
 ### Fixed
