@@ -74,9 +74,25 @@ module AsciiChem
         end
       end
 
-      # First answering source wins.
-      def resolve(**args)
-        resolve_all(**args).first
+      # First answering source wins, in registration order: stops at the
+      # first hit so a single-source lookup does not query every other
+      # registered source. A source-level failure still falls through to
+      # the next source.
+      def resolve(value:, convention:, sources: nil, fetch: nil, cache: nil, refresh: false, now: nil)
+        selected = sources ? Array(sources).map { |s| self[s] } : adapters.values
+        selected.each do |adapter_class|
+          adapter = adapter_class.new
+          next unless adapter.supports?(convention)
+
+          begin
+            substance = adapter.resolve(value: value, convention: convention,
+                                        fetch: fetch, cache: cache, refresh: refresh, now: now)
+            return substance if substance
+          rescue AsciiChem::Error
+            next
+          end
+        end
+        nil
       end
 
       # Cross-check mode: all sources must agree on the primary key
