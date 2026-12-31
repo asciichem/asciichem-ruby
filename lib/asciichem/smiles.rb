@@ -21,6 +21,7 @@ module AsciiChem
       # Parses a SMILES string into a Model::Formula with one
       # Molecule per dot-disconnected component.
       def parse(smiles)
+        Limits.check!(smiles, nesting: false)
         Parser.new(smiles).parse
       end
 

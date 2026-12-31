@@ -14,6 +14,7 @@ module AsciiChem
     # class level.
     def parse
       engine = AsciiChem::Engine::PargEngine
+      Limits.check!(text)
       tree = engine.grammar_instance.parse(text)
       engine.transform_instance.apply(tree)
     rescue engine.parse_failed => e
