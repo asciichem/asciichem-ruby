@@ -223,6 +223,40 @@ module AsciiChem
         "\\text{[opaque: #{opaque.element_name}]}"
       end
 
+      # -- Polymers and biologics (asciichem-ruby#353) ----------------
+      #
+      # Polymer repeat units render as `[ … ]_{n}` with the adduct
+      # `\cdot` connective between blocks; peptides and nucleic acids
+      # render as a sequence row in chemical order with terminal caps.
+
+      def visit_polymer(polymer)
+        parts = ["\\text{polymer}"]
+        parts << "[#{wrap_latex(polymer.name)}]" if polymer.name
+        fallback = polymer.params && polymer.params["n"]
+        units = Array(polymer.blocks).map do |block|
+          body = Array(block.nodes).map { |node| render_node(node) }.join
+          subscript = block.count || fallback
+          sub = subscript ? "_{#{subscript}}" : ""
+          "[#{body}]#{sub}"
+        end
+        parts << units.join("\\cdot ")
+        parts.join
+      end
+
+      def visit_polymer_block(block)
+        body = Array(block.nodes).map { |node| render_node(node) }.join
+        sub = block.count ? "_{#{block.count}}" : ""
+        "[#{body}]#{sub}"
+      end
+
+      def visit_peptide(peptide)
+        sequence_construct("peptide", peptide.name, peptide.sequence_tokens)
+      end
+
+      def visit_nucleic_acid(node)
+        sequence_construct("nucleic", node.name, node.sequence_tokens)
+      end
+
       private
 
       def render_node(node)
@@ -319,6 +353,13 @@ module AsciiChem
         pairs = []
         crystal.each_cell_param(:latex) { |label, value| pairs << [label, value.to_s] }
         pairs
+      end
+
+      def sequence_construct(keyword, name, tokens)
+        parts = ["\\text{#{keyword}}"]
+        parts << "[#{wrap_latex(name)}]" if name
+        parts << tokens.map { |token| wrap_latex(token) }.join("-")
+        parts.join
       end
     end
   end

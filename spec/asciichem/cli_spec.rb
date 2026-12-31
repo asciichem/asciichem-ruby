@@ -339,6 +339,26 @@ RSpec.describe AsciiChem::Cli do
       expect { described_class.start(['identity', '-i', 'CCO', '--from', 'smiles']) }
         .to raise_error(SystemExit) { |e| expect(e.status).to eq(5) }
     end
+
+    it 'exits 5 with not-InChI-able for polymers, peptides, and nucleic acids' do
+      {
+        'polymer[PE](n=10){CH_2-CH_2}' => 'polymer',
+        'peptide(direction=N->C){Ala-Gly}' => 'peptide',
+        'nucleic[DNA](direction=5->3){A-G-C-T}' => 'nucleic-acid'
+      }.each do |source, kind|
+        err = StringIO.new
+        original = $stderr
+        $stderr = err
+        begin
+          described_class.start(['identity', '-i', source])
+        rescue SystemExit => e
+          expect(e.status).to eq(5)
+        ensure
+          $stderr = original
+        end
+        expect(err.string).to include("Identity error: not InChI-able: #{kind}")
+      end
+    end
   end
 
   private

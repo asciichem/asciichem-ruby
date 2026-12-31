@@ -1,9 +1,10 @@
 # Design note: polymers and biologics (repeat units, peptides, nucleic acids, HELM)
 
-Status: **proposal / design-first** (asciichem-ruby#353). No grammar
-artifact change is made by this note; the proposed contract awaits the
-maintainer's acceptance before the grammar, model schemas, corpus, and
-the four implementations are touched.
+Status: **accepted / implemented** (asciichem-ruby#353). The contract
+is merged: grammar v0.14.0 (asciichem-grammar#24) and asciichem-model
+schemas (`polymer`, `peptide`, `nucleic-acid`; asciichem-model#34),
+implemented in the Ruby reference. The open questions were resolved by
+the maintainer as recorded in the final section.
 
 ## Motivation
 
@@ -128,11 +129,13 @@ positioned error. Native HELM node syntax is not proposed.
 - TS types regenerated from the schemas; corpus fixtures added
   (`polymers.json`, `peptides.json`, `nucleic-acids.json`).
 - CML mapping: CML has a native `<polymer>` element (repeat units and
-  end groups) — map `polymer` there; peptides/nucleic acids have no CML
-  wire, so they ride the existing `aci:` extension channel as
-  `<aci:peptide>` / `<aci:nucleic-acid>` elements until chemicalml gains
-  a canonical form. Wire round-trip is lossless through the `aci:`
-  channel.
+  end groups), but the chemicalml gem carries no polymer wire classes —
+  so all three nodes ride the existing `aci:` extension channel as
+  `<aci:polymer>` / `<aci:peptide>` / `<aci:nucleic-acid>` elements
+  (the canonical text rendering, re-parsed on read) until chemicalml
+  gains canonical wire classes. Wire round-trip is lossless through the
+  `aci:` channel; the native `<polymer>` mapping remains a gap on the
+  gem side.
 - Linter: element/valence checks skip repeat-unit boundaries; a new
   `polymer-count` check validates `n` (positive integer or unknown) and
   peptide/nucleic alphabet checks run on the residue list.
@@ -144,12 +147,16 @@ positioned error. Native HELM node syntax is not proposed.
   `polymer` with `n=unknown`, a range, or a block copolymer rejects with
   a clear `not InChI-able: polymer` message; a fixed small `n` may be
   expanded to a discrete molecule up to a documented atom cap, but this
-  is opt-in and never changes the canonical model.
+  is opt-in and never changes the canonical model. (Implemented: all
+  three nodes reject with `not InChI-able: <kind>`; expansion is not
+  implemented.)
 - Peptides and nucleic acids are discrete molecules and can derive
   InChI/InChIKey through the existing engine when the residue list is
   expanded to a structure; sequence-level identity (monomer sequence
   digest, HELM where applicable) is carried as a separate convention
-  (`sequence-sha256`, `helm`) rather than a forged InChI.
+  (`sequence-sha256`, `helm`) rather than a forged InChI. (Implemented:
+  both reject with `not InChI-able: peptide` / `not InChI-able:
+  nucleic-acid`; the sequence digest is deferred.)
 
 ## Renderers
 
@@ -171,15 +178,26 @@ positioned error. Native HELM node syntax is not proposed.
    Rust; renderers and identity posture as above.
 4. This note moves into the site docs under Guides once implemented.
 
-## Open questions for the maintainer
+## Resolved decisions (maintainer)
 
-1. Keywords: `polymer` / `peptide` / `nucleic` (proposed) vs a unified
-   `biopolymer[kind]` node.
-2. Direction tokens: `N->C` / `5->3` (ASCII, proposed) —
-   `5'-3'` spelling is friendlier to chemists but adds quoting rules.
-3. Three-letter residue codes only in the first cut (proposed), or
-   one-letter codes with an explicit `alphabet=1` mode.
-4. Whether one-letter-vs-element ambiguity is acceptable when the
-   residue list is declared inside `peptide{...}` (the context
-   disambiguates: `C` = cysteine, `N` = asparagine).
-5. HELM: ingest/egress edge only (proposed) vs a native `helm` node.
+1. **Keywords**: three distinct keywords `polymer`, `peptide`,
+   `nucleic` — not a unified `biopolymer[kind]` node.
+2. **Direction tokens**: ASCII `N->C` / `C->N` and `5->3` / `3->5`.
+3. **Residue codes**: three-letter codes only in the first cut
+   (one-letter codes deferred; HELM one-letter codes are mapped to
+   three-letter codes on ingest).
+4. **One-letter ambiguity**: not applicable — no one-letter AsciiChem
+   peptide syntax.
+5. **HELM**: ingest/egress edge only (`--from helm`, `-t helm`), no
+   native `helm` node. Supported subset: `PEPTIDE1` (three-letter or
+   one-letter natural residues, `[dX]` D-residues), `DNA1{d(B)P...}` /
+   `RNA1{R(B)P...}` (or bare letters), `$$$$V2.0`. Egress emits
+   one-letter peptide HELM and `d(B)P` / `R(B)P` nucleic HELM; reversed
+   direction, caps, and modifications raise `FormatError`.
+
+Implementation notes: block parameters accept only `n`; the parser
+stores authored `n` and block-count strings and the `:polymer_count`
+linter validates them (positive integer or `unknown`); the
+`:biologic_sequence` linter checks residue codes and base alphabets on
+directly constructed models. CML carries all three through the `aci:`
+top-level text channel (see the model-and-wire contract above).

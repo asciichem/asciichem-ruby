@@ -399,6 +399,39 @@ module AsciiChem
         mtext("<!-- #{opaque.element_name} -->")
       end
 
+      # -- Polymers and biologics (asciichem-ruby#353) ----------------
+      #
+      # Polymer repeat units typeset in bracket notation with the
+      # degree of polymerization as a subscript (`[ … ]_n`); block
+      # copolymers join their blocks with the adduct `·` connective.
+      # Peptides and nucleic acids typeset as a sequence row in
+      # chemical order (N→C / 5'→3', so a `C->N`/`3->5` spelling is
+      # reversed) with terminal caps as end tokens.
+
+      def visit_polymer(polymer)
+        mrow = el("mrow")
+        mrow.add_child(mi("polymer"))
+        mrow.add_child(named_bracket(polymer.name)) if polymer.name
+        fallback = polymer.params && polymer.params["n"]
+        Array(polymer.blocks).each_with_index do |block, index|
+          mrow.add_child(mo("·")) if index.positive?
+          mrow.add_child(polymer_block_element(block, fallback))
+        end
+        mrow
+      end
+
+      def visit_polymer_block(block)
+        polymer_block_element(block, nil)
+      end
+
+      def visit_peptide(peptide)
+        sequence_construct("peptide", peptide.name, peptide.sequence_tokens)
+      end
+
+      def visit_nucleic_acid(node)
+        sequence_construct("nucleic", node.name, node.sequence_tokens)
+      end
+
       private
 
       # Symbol of the model attribute an XML child element name maps
@@ -533,6 +566,45 @@ module AsciiChem
         result = []
         crystal.each_cell_param(:mathml) { |label, value| result << [mi(label), mn(value)] }
         result
+      end
+
+      # The repeat-unit bracket `[ … ]` with the subscript (the block
+      # count, else the polymer's n); `unknown` typesets as an
+      # identifier, digits as a number.
+      def polymer_block_element(block, fallback_subscript)
+        bracket = el("mrow")
+        bracket.add_child(mo("["))
+        Array(block.nodes).each { |node| bracket.add_child(render_node(node)) }
+        bracket.add_child(mo("]"))
+        subscript = block.count || fallback_subscript
+        return bracket unless subscript
+
+        msub = el("msub")
+        msub.add_child(bracket)
+        msub.add_child(subscript_element(subscript))
+        msub
+      end
+
+      def subscript_element(value)
+        value.to_s.match?(/\A\d+\z/) ? mn(value) : mi(value)
+      end
+
+      # `<mrow><mi>kind</mi>[name]<mrow>token-token-…</mrow></mrow>`.
+      def sequence_construct(keyword, name, tokens)
+        mrow = el("mrow")
+        mrow.add_child(mi(keyword))
+        mrow.add_child(named_bracket(name)) if name
+        mrow.add_child(sequence_row(tokens))
+        mrow
+      end
+
+      def sequence_row(tokens)
+        mrow = el("mrow")
+        Array(tokens).each_with_index do |token, index|
+          mrow.add_child(mo("-")) if index.positive?
+          mrow.add_child(mtext(token))
+        end
+        mrow
       end
     end
   end

@@ -327,6 +327,7 @@ Metrics/ClassLength:
     - 'lib/asciichem/parser.rb'
     - 'lib/asciichem/transform.rb'
     - 'lib/asciichem/cli.rb'
+    - 'lib/asciichem/formatter/html.rb'
     - 'lib/asciichem/formatter/latex.rb'
     - 'lib/asciichem/formatter/mathml.rb'
     - 'lib/asciichem/formatter/text.rb'
@@ -359,6 +360,8 @@ Metrics/MethodLength:
 # Configuration parameters: CountComments, CountAsOne.
 Metrics/ModuleLength:
   Max: 768
+  Exclude:
+    - 'lib/asciichem/transform_rules.rb'
 
 # Offense count: 8
 # Configuration parameters: CountKeywordArgs, MaxOptionalParameters.

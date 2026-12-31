@@ -17,7 +17,7 @@ properties:
     description: |
       Top-level nodes — mirrors the reference grammar's node rule:
       reactions, cascades, electron configurations, crystals,
-      spectra, calculations, z-matrices, mechanisms, (annotated)
+      spectra, calculations, z-matrices, mechanisms, polymers, peptides, nucleic acids, (annotated)
       molecules, groups, atoms, embedded math, and text.
     items:
       if:
@@ -182,5 +182,32 @@ properties:
                                         then:
                                           "$ref": cell.yaml
                                         else:
-                                          "$ref": calculation.yaml
+                                          if:
+                                            properties:
+                                              type:
+                                                const: polymer
+                                            required:
+                                            - type
+                                          then:
+                                            "$ref": polymer.yaml
+                                          else:
+                                            if:
+                                              properties:
+                                                type:
+                                                  const: peptide
+                                              required:
+                                              - type
+                                            then:
+                                              "$ref": peptide.yaml
+                                            else:
+                                              if:
+                                                properties:
+                                                  type:
+                                                    const: nucleic-acid
+                                                required:
+                                                - type
+                                              then:
+                                                "$ref": nucleic-acid.yaml
+                                              else:
+                                                "$ref": calculation.yaml
 additionalProperties: false

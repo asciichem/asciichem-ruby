@@ -1,0 +1,10 @@
+# 21 — Peptide sequence
+
+# `peptide[glucagon](direction=N->C){His-Ser-Gln}` (grammar v0.14.0).
+type: peptide
+name: glucagon
+direction: N->C
+residues:
+  - code: His
+  - code: Ser
+  - code: Gln

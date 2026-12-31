@@ -1,0 +1,12 @@
+# 22 — Nucleic-acid sequence
+
+# `nucleic[DNA](direction=5->3){A-G-C-T}` (grammar v0.14.0).
+type: nucleic-acid
+name: DNA
+kind: DNA
+direction: 5->3
+bases:
+  - code: A
+  - code: G
+  - code: C
+  - code: T

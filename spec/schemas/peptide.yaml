@@ -1,0 +1,41 @@
+%YAML 1.2
+---
+$id: "https://github.com/asciichem/asciichem-model/v1/peptide"
+title: AsciiChem Peptide node
+description: |
+  A peptide sequence in N to C direction (asciichem-ruby#353).
+  Residues are the three-letter IUPAC codes (`Ala`, `Gly`, `Ser`, ...)
+  with an optional modification prefix/suffix (`D`, `Ac`, `NH2`).
+type: object
+required: [type, direction, residues]
+properties:
+  type:
+    const: peptide
+  name:
+    type: string
+    description: Optional peptide name.
+  direction:
+    type: string
+    enum: ["N->C", "C->N"]
+    description: Sequence direction; default N->C.
+  N:
+    type: string
+    description: Optional N-terminal cap fragment.
+  C:
+    type: string
+    description: Optional C-terminal cap fragment.
+  residues:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: Three-letter IUPAC residue symbol.
+        modification:
+          type: string
+          description: Optional modification prefix or suffix (D, Ac, NH2, ...).
+      additionalProperties: false
+additionalProperties: false

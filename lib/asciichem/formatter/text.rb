@@ -259,6 +259,73 @@ module AsciiChem
         "#{step.reaction} | flow: #{arrows}"
       end
 
+      def visit_polymer(polymer)
+        parts = ["polymer"]
+        parts << "[#{polymer.name}]" if polymer.name
+        params = polymer_param_pairs(polymer).map { |key, value| "#{key}=#{value}" }
+        parts << "(#{params.join(',')})" unless params.empty?
+        parts << "{#{polymer_body_text(polymer)}}"
+        parts.join
+      end
+
+      # A block renders its own `block[NAME](n=COUNT){BODY}` form when
+      # named or counted; a polymer whose single block is plain emits
+      # the repeat unit directly (see polymer_body_text).
+      def visit_polymer_block(block)
+        parts = ["block"]
+        parts << "[#{block.name}]" if block.name
+        parts << "(n=#{block.count})" if block.count
+        parts << "{#{render_block_nodes(block)}}"
+        parts.join
+      end
+
+      def visit_peptide(peptide)
+        params = ["direction=#{peptide.direction}"]
+        params << "N=#{peptide.n_cap}" if peptide.n_cap
+        params << "C=#{peptide.c_cap}" if peptide.c_cap
+        residues = peptide.residues.map { |residue| AsciiChem::Model::Peptide.residue_label(residue) }
+        "#{named_prefix('peptide', peptide.name)}(#{params.join(',')}){#{residues.join('-')}}"
+      end
+
+      def visit_nucleic_acid(node)
+        params = ["direction=#{node.direction}"]
+        params << "N=#{node.n_cap}" if node.n_cap
+        params << "C=#{node.c_cap}" if node.c_cap
+        bases = node.bases.map { |base| AsciiChem::Model::NucleicAcid.base_label(base) }
+        "#{named_prefix('nucleic', node.name)}(#{params.join(',')}){#{bases.join('-')}}"
+      end
+
+      # Canonical parameter order: authored keys ordered through
+      # Polymer::PARAM_ORDER, then any extra authored keys (defensive:
+      # never silently drop).
+      def polymer_param_pairs(polymer)
+        params = polymer.params || {}
+        known = AsciiChem::Model::Polymer::PARAM_ORDER.filter_map do |key|
+          [key, params[key]] if params.key?(key)
+        end
+        extra = params.except(*AsciiChem::Model::Polymer::PARAM_ORDER)
+        known + extra.to_a
+      end
+
+      # A single plain block (no name, no count) is the repeat unit
+      # itself; every other polymer joins its blocks with ` . `.
+      def polymer_body_text(polymer)
+        blocks = polymer.blocks || []
+        if blocks.length == 1 && blocks.first.name.nil? && blocks.first.count.nil?
+          return render_block_nodes(blocks.first)
+        end
+
+        blocks.map { |block| render_node(block) }.join(" . ")
+      end
+
+      def render_block_nodes(block)
+        AsciiChem::Formatter.render(:text, AsciiChem::Model::Formula.new(nodes: block.nodes))
+      end
+
+      def named_prefix(keyword, name)
+        name ? "#{keyword}[#{name}]" : keyword
+      end
+
       def visit_opaque_cml(opaque)
         %(<!-- opaque: #{opaque.element_name} -->)
       end

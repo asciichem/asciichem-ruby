@@ -11,13 +11,13 @@ module AsciiChem
     package_name 'asciichem'
 
     desc 'convert -i INPUT -t FORMAT',
-         'Convert INPUT to FORMAT (mathml|text|html|latex|svg|structural-svg|model-json|cml|smiles|molfile)'
+         'Convert INPUT to FORMAT (mathml|text|html|latex|svg|structural-svg|model-json|cml|smiles|molfile|helm)'
     method_option :input, aliases: '-i', type: :string,
                           desc: "Source text (or '-' for stdin)"
     method_option :file, aliases: '-f', type: :string,
                          desc: 'Read source from a file'
     method_option :from, type: :string, default: 'asciichem',
-                         desc: 'Input grammar: asciichem|smiles|reaction-smiles|smarts|molfile|sdf|xyz|cif|jcamp|mhchem'
+                         desc: 'Input grammar: asciichem|smiles|reaction-smiles|smarts|molfile|sdf|xyz|cif|jcamp|mhchem|helm'
     method_option :format, aliases: '-t', type: :string, default: 'mathml',
                            desc: 'Output format'
     def convert
@@ -238,6 +238,7 @@ module AsciiChem
                                desc: 'Path to the inchi-1 binary (overrides the configured engine)'
     def identity
       formula = ingest(read_source, options[:from])
+      reject_not_inchi_able(formula)
       molecules = molecules_in(formula)
       unless molecules.length == 1
         raise AsciiChem::Error, "identity derivation needs exactly one molecule, got #{molecules.length}"
@@ -253,6 +254,15 @@ module AsciiChem
     end
 
     private
+
+    # Polymers, peptides, and nucleic acids have no InChI form; say so
+    # by name instead of the generic "needs exactly one molecule".
+    def reject_not_inchi_able(formula)
+      node = formula.nodes.find { |candidate| AsciiChem::Inchi.not_inchi_able_kind(candidate) }
+      return unless node
+
+      raise AsciiChem::Error, "not InChI-able: #{AsciiChem::Inchi.not_inchi_able_kind(node)}"
+    end
 
     def read_source
       return File.read(options[:file]) if options[:file]
@@ -288,6 +298,7 @@ module AsciiChem
       when 'cif' then AsciiChem::Cif.parse(source)
       when 'jcamp', 'jdx' then AsciiChem::Jcamp.parse(source)
       when 'mhchem' then AsciiChem::Mhchem.parse(source)
+      when 'helm' then AsciiChem::Helm.parse(source)
       else
         raise AsciiChem::ParseError, "unknown --from grammar: #{from}"
       end
@@ -309,6 +320,7 @@ module AsciiChem
       return formula.nodes.first.to_molfile if format.to_sym == :molfile
       return AsciiChem::Sdf.write(formula).chomp if format.to_sym == :sdf
       return AsciiChem::Xyz.write(formula).chomp if format.to_sym == :xyz
+      return AsciiChem::Helm.write(formula) if format.to_sym == :helm
 
       AsciiChem::Formatter.render(format.to_sym, formula)
     end

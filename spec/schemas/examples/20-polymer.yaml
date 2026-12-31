@@ -1,0 +1,25 @@
+# 20 — Polymer repeat unit
+
+# `polymer[PE](n=1000,head=H,tail=H){CH_2-CH_2}` (grammar v0.14.0).
+type: polymer
+name: PE
+params:
+  n: "1000"
+  head: H
+  tail: H
+blocks:
+  - nodes:
+      - type: molecule
+        nodes:
+          - type: atom
+            element: C
+          - type: atom
+            element: H
+            subscript: "2"
+          - type: bond
+            kind: single
+          - type: atom
+            element: C
+          - type: atom
+            element: H
+            subscript: "2"

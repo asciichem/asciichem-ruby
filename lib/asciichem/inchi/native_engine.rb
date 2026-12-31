@@ -33,6 +33,7 @@ module AsciiChem
       # model → molfile → chemomer → Identity. The molfile emission is
       # the pipe, exactly as in the BinaryEngine.
       def identity(molecule)
+        Inchi.reject_not_inchi_able!(molecule)
         identity_of_molfile(AsciiChem::Molfile.write(molecule))
       end
 

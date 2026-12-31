@@ -1,0 +1,66 @@
+%YAML 1.2
+---
+$id: "https://github.com/asciichem/asciichem-model/v1/polymer"
+title: AsciiChem Polymer node
+description: |
+  A polymer: one or more repeat-unit blocks (asciichem-ruby#353).
+  `polymer[Name](n=1000,head=H,tail=H){CH_2-CH_2}` carries the
+  repeat unit as a molecular fragment; copolymers list `block[...]`
+  groups joined by the adduct connective, each with its own count.
+type: object
+required: [type, blocks]
+properties:
+  type:
+    const: polymer
+  name:
+    type: string
+    description: Optional polymer name (the bracketed label).
+  params:
+    type: object
+    description: |
+      Degree of polymerization and optional metadata: `n` (digits or
+      "unknown"), `head` and `tail` end groups, `dispersity`,
+      `tacticity`, copolymer `type` (alternating, statistical,
+      graft), and `ratio`.
+    properties:
+      n:
+        type: string
+        pattern: "^(\\d+|unknown)$"
+      head:
+        type: string
+      tail:
+        type: string
+      dispersity:
+        type: string
+      tacticity:
+        type: string
+      type:
+        type: string
+      ratio:
+        type: string
+    additionalProperties: false
+  blocks:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [nodes]
+      properties:
+        name:
+          type: string
+          description: Optional block name (`block[PS]`).
+        count:
+          type: string
+          pattern: "^(\\d+|unknown)$"
+          description: Block degree of polymerization.
+        nodes:
+          type: array
+          minItems: 1
+          items:
+            anyOf:
+              - "$ref": molecule.yaml
+              - "$ref": atom.yaml
+              - "$ref": bond.yaml
+              - "$ref": group.yaml
+      additionalProperties: false
+additionalProperties: false

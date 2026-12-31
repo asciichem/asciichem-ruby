@@ -157,6 +157,35 @@ module AsciiChem
         AsciiChem::Formatter.render(:text, mech)
       end
 
+      # -- Polymers and biologics (asciichem-ruby#353) ----------------
+      #
+      # The linear SVG draws text rows. Polymer repeat units render as
+      # bracket-and-subscript glyph text (`[CH_2-CH_2]_1000`), blocks
+      # joined by the adduct `·`; peptides and nucleic acids render as
+      # sequence letter rows in chemical order with terminal caps.
+
+      def visit_polymer(polymer)
+        fallback = polymer.params && polymer.params["n"]
+        Array(polymer.blocks).map do |block|
+          body = Array(block.nodes).map { |node| render_node(node) }.join
+          subscript = block.count || fallback
+          subscript ? "[#{body}]_#{subscript}" : "[#{body}]"
+        end.join(" · ")
+      end
+
+      def visit_polymer_block(block)
+        body = Array(block.nodes).map { |node| render_node(node) }.join
+        block.count ? "[#{body}]_#{block.count}" : "[#{body}]"
+      end
+
+      def visit_peptide(peptide)
+        peptide.sequence_tokens.join("-")
+      end
+
+      def visit_nucleic_acid(node)
+        node.sequence_tokens.join("-")
+      end
+
       def visit_opaque_cml(_opaque)
         ""
       end

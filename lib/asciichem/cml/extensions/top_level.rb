@@ -9,7 +9,14 @@ module AsciiChem
       # Top-level construct extension channel: carries AsciiChem model
       # classes that have no CML wire equivalent (ElectronConfiguration,
       # EmbeddedMath, Text, Crystal, Spectrum, Calculation, ZMatrix,
-      # Mechanism) as `aci:<element_name>` children of `<cml>`.
+      # Mechanism, Polymer, Peptide, NucleicAcid) as
+      # `aci:<element_name>` children of `<cml>`.
+      #
+      # CML has a native `<polymer>` element, but the chemicalml gem
+      # carries no wire classes for it (nor for peptides/nucleic
+      # acids), so all three ride this channel: `aci:polymer`,
+      # `aci:peptide`, `aci:nucleic-acid` (the native-polymer gap is
+      # documented in spec/asciichem/polymer_spec.rb).
       #
       # Position in the original formula's node list is preserved via a
       # `position` attribute so restore can re-insert at the right index.
@@ -102,6 +109,18 @@ module AsciiChem
           Handler.text_round_trip(
             node_class: AsciiChem::Model::Mechanism,
             element_name: 'mechanism'
+          ),
+          Handler.text_round_trip(
+            node_class: AsciiChem::Model::Polymer,
+            element_name: 'polymer'
+          ),
+          Handler.text_round_trip(
+            node_class: AsciiChem::Model::Peptide,
+            element_name: 'peptide'
+          ),
+          Handler.text_round_trip(
+            node_class: AsciiChem::Model::NucleicAcid,
+            element_name: 'nucleic-acid'
           )
         ])
 
