@@ -423,6 +423,33 @@ RSpec.describe 'asciichem-tests conformance corpus' do
     end
   end
 
+  # OMML goldens (#350): byte-exact embedded-math output.
+  cases.select { |c| c.key?('omml') }.each do |fixture|
+    id = fixture.fetch('id')
+
+    it "#{id} matches the reference OMML golden" do
+      expect(AsciiChem.parse(fixture.fetch('input')).to_omml).to eq(fixture.fetch('omml'))
+    end
+  end
+
+  # JATS goldens (#350): byte-exact where runtime-independent, and
+  # structural substring expectations where the embedded SVG payload
+  # is implementation-specific.
+  cases.select { |c| c.key?('jats') || c.key?('jatsIncludes') }.each do |fixture|
+    id = fixture.fetch('id')
+
+    it "#{id} matches the reference JATS golden" do
+      xml = AsciiChem.parse(fixture.fetch('input')).to_jats
+      expect(xml).to eq(fixture.fetch('jats')) if fixture.key?('jats')
+      fixture.fetch('jatsIncludes', []).each do |fragment|
+        expect(xml).to include(fragment), "#{id}: #{xml.inspect[0, 200]}"
+      end
+      fixture.fetch('jatsOmits', []).each do |fragment|
+        expect(xml).not_to include(fragment), "#{id}: #{xml.inspect[0, 200]}"
+      end
+    end
+  end
+
   # L4: linter diagnostics — engine-scaled (suite 0.11.0). The identity
   # cross-check derives the drawn structure's InChI in-process once the
   # engine seam is configured, so this runner's posture is "inchi" and
