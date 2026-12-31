@@ -237,7 +237,12 @@ RSpec.describe 'asciichem-tests conformance corpus' do
       mechanism = AsciiChem.parse(fixture.fetch('input')).nodes.first
       actual = mechanism.steps.to_h do |step|
         [step.label,
-         (step.flows || []).map { |f| { 'source' => f.source, 'target' => f.target } }]
+         (step.flows || []).map do |f|
+           flow = { 'source' => f.source, 'target' => f.target }
+           flow['sourceAtomMap'] = f.source_map if f.source_map
+           flow['targetAtomMap'] = f.target_map if f.target_map
+           flow
+         end]
       end
       expect(actual).to eq(fixture.fetch('flows'))
     end
