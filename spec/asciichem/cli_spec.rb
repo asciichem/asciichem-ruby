@@ -244,6 +244,23 @@ RSpec.describe AsciiChem::Cli do
       expect(out).to include('type="dataset"')
       expect(out).to include('PubChem CID 2244')
     end
+
+    it 'emits BibTeX, CSL-JSON, and RIS through --format' do
+      require 'asciichem/resolver'
+      require 'tmpdir'
+      cache = AsciiChem::Resolver::Cache.new(dir: File.join(Dir.tmpdir, "asciichem-cite-cli-fmt-#{rand(1e9)}"))
+      fixture = File.read(File.expand_path('fixtures/resolver/pubchem/aspirin.json',
+                                           File.dirname(__dir__)))
+      fetcher = Struct.new(:body) do
+        def get(_url, _headers = {}) = body
+      end.new(fixture)
+      AsciiChem::Resolver[:pubchem].new.resolve(value: 'aspirin', convention: 'name',
+                                                fetch: fetcher, cache: cache)
+      allow(AsciiChem::Resolver::Cache).to receive(:default).and_return(cache)
+      expect(run('cite', '--name', 'aspirin', '--format', 'bibtex')).to start_with("@misc{BSYNRYMUTXBXSQ-UHFFFAOYSA-N,\n")
+      expect(JSON.parse(run('cite', '--name', 'aspirin', '-t', 'csl'))['type']).to eq('dataset')
+      expect(run('cite', '--name', 'aspirin', '-t', 'ris')).to start_with("TY  - DATA\n")
+    end
   end
 
   describe 'identity' do

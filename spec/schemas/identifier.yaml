@@ -17,7 +17,7 @@ properties:
     minLength: 1
     description: The identifier value (e.g. "50-78-2").
   convention:
-    enum: [cas, inchi, inchikey, smiles, canonical-smiles, iupac-name, pubchem-cid, chebi]
+    enum: [cas, inchi, inchikey, smiles, canonical-smiles, iupac-name, pubchem-cid, chebi, chembl, wikidata-qid]
     description: The identifier convention registry value.
   dictRef:
     type: string

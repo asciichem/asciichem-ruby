@@ -22,6 +22,9 @@ module AsciiChem
     autoload :PubChem, "asciichem/resolver/pubchem"
     autoload :Opsin, "asciichem/resolver/opsin"
     autoload :CommonChemistry, "asciichem/resolver/common_chemistry"
+    autoload :Wikidata, "asciichem/resolver/wikidata"
+    autoload :Chebi, "asciichem/resolver/chebi"
+    autoload :Chembl, "asciichem/resolver/chembl"
     autoload :Substance, "asciichem/resolver/substance"
 
     # Raised when sources disagree on substance identity (cross-check

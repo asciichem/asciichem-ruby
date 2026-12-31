@@ -125,6 +125,8 @@ module AsciiChem
     method_option :inchikey, type: :string, desc: 'InChIKey'
     method_option :smiles, type: :string, desc: 'SMILES'
     method_option :source, type: :string, default: 'pubchem', desc: 'Resolver source'
+    method_option :format, aliases: '-t', type: :string, default: 'relaton',
+                           desc: 'Citation format: relaton|bibtex|csl|ris'
     method_option :refresh, type: :boolean, default: false, desc: 'Bypass the cache'
     def cite
       convention, value = %i[cas name cid inchikey smiles]
@@ -139,7 +141,7 @@ module AsciiChem
       )
       raise AsciiChem::Error, "#{options[:source]} does not know #{value.inspect}" unless substance
 
-      puts AsciiChem::Citation.to_xml(substance)
+      puts AsciiChem::Citation.write(substance, options[:format])
     rescue AsciiChem::Error => e
       warn "Cite error: #{e.message}"
       exit 4

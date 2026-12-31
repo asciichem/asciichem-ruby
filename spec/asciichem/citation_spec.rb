@@ -175,4 +175,75 @@ RSpec.describe AsciiChem::Citation do
         .to raise_error(AsciiChem::Error, /no resolvable identifier/i)
     end
   end
+
+  describe 'citation format writers (#349)' do
+    let(:substance) do
+      fetch = Struct.new(:body).new(pubchem_fixture)
+      def fetch.get(_url) = body
+      AsciiChem::Resolver[:pubchem].new.resolve(
+        value: '50-78-2', convention: 'cas', fetch: fetch,
+        cache: AsciiChem::Resolver::Cache.new(dir: "/tmp/asciichem-cite-fmt-#{rand(1e9)}"),
+        now: '2026-01-05T09:30:00Z'
+      )
+    end
+
+    it 'writes a BibTeX @misc entry with deterministic InChIKey key, note, and URL' do
+      bibtex = described_class.to_bibtex(substance)
+      expect(bibtex).to start_with('@misc{BSYNRYMUTXBXSQ-UHFFFAOYSA-N,')
+      expect(bibtex).to include('  title = {2-acetyloxybenzoic acid - PubChem, U.S. National Library of Medicine substance record},')
+      expect(bibtex).to include('  year = {2026},')
+      expect(bibtex).to include('  howpublished = {\url{https://pubchem.ncbi.nlm.nih.gov/compound/2244}},')
+      expect(bibtex).to include('note = {PubChem CID 2244; source: pubchem; retrieved: 2026-01-05; Retrieved from pubchem; PubChem, U.S. National Library of Medicine}')
+      expect(bibtex).to end_with("}")
+    end
+
+    it 'escapes LaTeX special characters in BibTeX field values' do
+      provenance = AsciiChem::Resolver::Provenance.new(
+        source: 'common_chemistry', retrieved_at: '2026-01-05T09:30:00Z',
+        attribution: 'CAS Common Chemistry (CC BY-NC 4.0)'
+      )
+      sub = AsciiChem::Resolver::Substance.new(
+        identifiers: [AsciiChem::Resolver::Identifier.new(
+          value: '50-78-2', convention: 'cas', provenance: provenance
+        )]
+      )
+      bibtex = described_class.to_bibtex(sub)
+      expect(bibtex).to include('common\_chemistry')
+      expect(bibtex).to start_with('@misc{common_chemistry:cas:50-78-2,')
+    end
+
+    it 'writes a CSL-JSON dataset item (valid JSON, fixed key order)' do
+      item = JSON.parse(described_class.to_csl_json(substance))
+      expect(item['id']).to eq('BSYNRYMUTXBXSQ-UHFFFAOYSA-N')
+      expect(item['type']).to eq('dataset')
+      expect(item['publisher']).to eq('PubChem, U.S. National Library of Medicine')
+      expect(item['URL']).to eq('https://pubchem.ncbi.nlm.nih.gov/compound/2244')
+      expect(item['accessed']).to eq('date-parts' => [[2026, 1, 5]])
+      expect(item['keyword']).to include('inchikey=BSYNRYMUTXBXSQ-UHFFFAOYSA-N')
+      expect(described_class.to_csl_json(substance)).to start_with('{"id":"BSYNRYMUTXBXSQ-UHFFFAOYSA-N","type":"dataset",')
+    end
+
+    it 'writes a RIS DATA record with the documented fields' do
+      ris = described_class.to_ris(substance)
+      lines = ris.split("\n")
+      expect(lines[0]).to eq('TY  - DATA')
+      expect(lines[1]).to start_with('TI  - 2-acetyloxybenzoic acid - ')
+      expect(lines[2]).to eq('AU  - PubChem, U.S. National Library of Medicine')
+      expect(lines[3]).to eq('PY  - 2026')
+      expect(lines[4]).to eq('UR  - https://pubchem.ncbi.nlm.nih.gov/compound/2244')
+      expect(lines[5]).to start_with('N1  - PubChem CID 2244; source: pubchem;')
+      expect(lines[6]).to eq('ID  - BSYNRYMUTXBXSQ-UHFFFAOYSA-N')
+      expect(lines).to include('KW  - inchikey=BSYNRYMUTXBXSQ-UHFFFAOYSA-N')
+      expect(lines.last).to eq('ER  - ')
+    end
+
+    it 'dispatches through .write with relaton as the default' do
+      expect(described_class.write(substance)).to eq(described_class.to_xml(substance))
+      expect(described_class.write(substance, 'bibtex')).to eq(described_class.to_bibtex(substance))
+      expect(described_class.write(substance, 'csl')).to eq(described_class.to_csl_json(substance))
+      expect(described_class.write(substance, 'ris')).to eq(described_class.to_ris(substance))
+      expect { described_class.write(substance, 'endnote') }
+        .to raise_error(AsciiChem::Error, /unknown citation format/)
+    end
+  end
 end
