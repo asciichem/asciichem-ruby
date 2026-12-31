@@ -50,6 +50,12 @@ module AsciiChem
         AsciiChem::Formatter.render(:omml, self)
       end
 
+      # JATS-compatible inline XML (alternatives with MathML and an
+      # inline-graphic SVG data URI; disp-formula for reactions).
+      def to_jats
+        AsciiChem::Formatter.render(:jats, self)
+      end
+
       def to_svg
         AsciiChem::Formatter.render(:svg, self)
       end

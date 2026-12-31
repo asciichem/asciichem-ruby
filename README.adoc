@@ -55,6 +55,15 @@ Embedded math (`K_c = 1` between backticks) additionally renders to OMML
 model — non-math nodes raise `FormatError`; multiple embedded-math nodes
 emit one `<m:oMathPara>` document per node.
 
+JATS-compatible inline markup (`to_jats` / `convert -t jats`) is
+serialized through leptris: a fragment (no XML declaration) rooted at
+`<alternatives xmlns:xlink="http://www.w3.org/1999/xlink">` holding
+`<math>` (the MathML rendering) and, for structures, an
+`<inline-graphic xlink:href="data:image/svg+xml;base64,..."/>` carrying
+the SVG rendering. Reactions and cascades are block-level and wrap their
+`<alternatives>` in `<disp-formula>`. Embedded-math-only nodes omit the
+graphic; plain text renders as escaped text inside `<alternatives>`.
+
 === Structures: SMILES, SDF, XYZ, and molfile in, AsciiChem out
 
 [source,ruby]
