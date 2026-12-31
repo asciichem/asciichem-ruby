@@ -310,6 +310,34 @@ RSpec.describe 'asciichem-tests conformance corpus' do
     end
   end
 
+  # mhchem ingestion and LaTeX round trip (asciichem-ruby#345).
+  mhchem_cases = cases.select { |c| c.key?('mhchem') && c.key?('parses') }
+  mhchem_cases.each do |fixture|
+    id = fixture.fetch('id')
+    source = fixture.fetch('mhchem')
+
+    if fixture.fetch('parses')
+      it "#{id} imports mhchem to canonical text" do
+        parsed = AsciiChem::Mhchem.parse(source)
+        expect(parsed.to_text).to eq(fixture.fetch('text'))
+
+        if fixture['roundTrip']
+          reimported = AsciiChem::Mhchem.parse(parsed.to_latex)
+          expect(reimported.to_text).to eq(parsed.to_text)
+        end
+      end
+    else
+      it "#{id} rejects unsupported mhchem" do
+        expect { AsciiChem::Mhchem.parse(source) }
+          .to raise_error(AsciiChem::ParseError) { |error|
+            fixture.fetch('errorIncludes', []).each do |fragment|
+              expect(error.message).to include(fragment)
+            end
+          }
+      end
+    end
+  end
+
   molfile_cases = cases.select { |c| c.key?('molfile') && c.key?('parses') }
   molfile_cases.each do |fixture|
     id = fixture.fetch('id')
