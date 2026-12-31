@@ -34,7 +34,8 @@ module AsciiChem
   autoload :Parser, "asciichem/parser"
   autoload :MechanismGraph,    'asciichem/mechanism_graph'
   autoload :Perception,        'asciichem/perception'
-  autoload :ReactionRoles,     'asciichem/reaction_roles'
+  autoload :Quantities, "asciichem/quantities"
+  autoload :ReactionRoles, 'asciichem/reaction_roles'
   autoload :PeriodicTable, "asciichem/periodic_table"
   autoload :Resolver, "asciichem/resolver"
   autoload :RingBonds, "asciichem/ring_bonds"

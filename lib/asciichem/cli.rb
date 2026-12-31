@@ -173,6 +173,57 @@ module AsciiChem
       exit 1
     end
 
+    desc 'balance -i INPUT', 'Balance a reaction (smallest positive integer coefficients)'
+    method_option :input, aliases: '-i', type: :string,
+                          desc: "Reaction source text (or '-' for stdin)"
+    method_option :file, aliases: '-f', type: :string, desc: 'Read source from a file'
+    method_option :json, type: :boolean, default: false, desc: 'Emit JSON'
+    def balance
+      formula = AsciiChem::Quantities.balance(quantity_source)
+      if options[:json]
+        puts json_output(balance_payload(formula))
+      else
+        puts formula.to_text
+      end
+    rescue AsciiChem::ParseError, AsciiChem::Quantities::Error => e
+      warn "Quantities error: #{e.message}"
+      exit 1
+    end
+
+    desc 'mass -i INPUT', 'Molar mass and exact (monoisotopic, isotope-aware) mass'
+    method_option :input, aliases: '-i', type: :string,
+                          desc: "Formula source text (or '-' for stdin)"
+    method_option :file, aliases: '-f', type: :string, desc: 'Read source from a file'
+    method_option :json, type: :boolean, default: false, desc: 'Emit JSON'
+    def mass
+      result = AsciiChem::Quantities.mass(quantity_source)
+      if options[:json]
+        puts json_output(mass_payload(result))
+      else
+        puts AsciiChem::Quantities::Mass.format(result)
+      end
+    rescue AsciiChem::ParseError, AsciiChem::Quantities::Error => e
+      warn "Quantities error: #{e.message}"
+      exit 1
+    end
+
+    desc 'oxidation -i INPUT', 'Assign oxidation states from standard rules and charge conservation'
+    method_option :input, aliases: '-i', type: :string,
+                          desc: "Formula source text (or '-' for stdin)"
+    method_option :file, aliases: '-f', type: :string, desc: 'Read source from a file'
+    method_option :json, type: :boolean, default: false, desc: 'Emit JSON'
+    def oxidation
+      result = AsciiChem::Quantities.oxidation(quantity_source)
+      if options[:json]
+        puts json_output(oxidation_payload(result))
+      else
+        puts AsciiChem::Quantities::Oxidation.format(result)
+      end
+    rescue AsciiChem::ParseError, AsciiChem::Quantities::Error => e
+      warn "Quantities error: #{e.message}"
+      exit 1
+    end
+
     desc 'identity -i INPUT', 'Derive InChI/InChIKey locally from the structure (offline; requires an InChI engine)'
     method_option :input, aliases: '-i', type: :string,
                           desc: "Source text (or '-' for stdin)"
@@ -258,6 +309,52 @@ module AsciiChem
         else [node]
         end
       end.grep(AsciiChem::Model::Molecule)
+    end
+
+    def quantity_source
+      unless options['input'] || options['file']
+        raise AsciiChem::Quantities::Error, 'provide -i INPUT or -f FILE'
+      end
+
+      read_source
+    end
+
+    def json_output(payload)
+      require 'yeptris/json'
+      Yeptris::JSON.dump(payload, pretty: true)
+    end
+
+    def balance_payload(formula)
+      reaction = formula.nodes.grep(AsciiChem::Model::Reaction).first
+      {
+        balanced: formula.to_text,
+        reactants: side_payload(reaction.reactants),
+        products: side_payload(reaction.products)
+      }
+    end
+
+    def side_payload(molecules)
+      molecules.map do |molecule|
+        { formula: molecule.to_text.sub(/\A\d+/, ''),
+          coefficient: molecule.stoichiometric_coefficient }
+      end
+    end
+
+    def mass_payload(result)
+      {
+        formula: result.formula,
+        molar_mass: result.molar_mass,
+        exact_mass: result.exact_mass,
+        composition: result.composition
+      }
+    end
+
+    def oxidation_payload(result)
+      {
+        formula: result.formula,
+        atoms: result.atoms,
+        by_element: result.by_element
+      }
     end
 
     def output_lint(diagnostics, format)
