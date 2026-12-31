@@ -43,4 +43,9 @@ RSpec.describe AsciiChem::ReactionRoles do
     roles = roles_for('A -> B')
     expect(roles.values).to all(be_empty)
   end
+
+  it 'returns no fragments for nil or blank free-text entries' do
+    expect(described_class.split_entries(nil)).to eq([])
+    expect(described_class.split_entries("   ")).to eq([])
+  end
 end

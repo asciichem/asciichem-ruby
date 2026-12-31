@@ -43,6 +43,15 @@ RSpec.describe AsciiChem::Linter do
     it "skips missing values (partial crystal description)" do
       expect(errors_for("crystal[x](a=1){Na@f(0,0,0)}")).to be_empty
     end
+
+    it "ignores non-numeric cell values without raising" do
+      expect { lint("crystal[x](a=abc){Na@f(0,0,0)}") }.not_to raise_error
+      expect(errors_for("crystal[x](a=abc){Na@f(0,0,0)}")).to be_empty
+    end
+
+    it "treats a fractional coordinate of 0 as in range" do
+      expect(warnings_for("crystal[x](a=1){Na@f(0,0,0)}")).to be_empty
+    end
   end
 
   describe "ZMatrixReferenceCheck" do
@@ -73,6 +82,19 @@ RSpec.describe AsciiChem::Linter do
       src = "zmatrix{\n  C1\n  H2 C1 1.0\n  H3 C1 1.0 H2 90\n  H4 C1 1.0 H2 90 H3 270\n}"
       expect(errors_for(src))
         .to include(an_object_having_attributes(message: /dihedral must be in \[-180, 180\]/))
+    end
+
+    it "flags a dihedral just outside either boundary" do
+      [-180.05, 180.05].each do |angle|
+        src = "zmatrix{\n  C1\n  H2 C1 1.0\n  H3 C1 1.0 H2 90\n  H4 C1 1.0 H2 90 H3 #{angle}\n}"
+        expect(errors_for(src))
+          .to include(an_object_having_attributes(message: /dihedral must be in \[-180, 180\]/))
+      end
+    end
+
+    it "ignores a non-numeric angle without raising" do
+      src = "zmatrix{\n  C1\n  H2 C1 1.0\n  H3 C1 1.0 H2 abc\n}"
+      expect { lint(src) }.not_to raise_error
     end
   end
 

@@ -45,7 +45,6 @@ module AsciiChem
 
       line_no = 1
       col_no = 1
-      char_count = 0
       current_line_start = 0
       text.each_char.with_index do |c, i|
         if i == char

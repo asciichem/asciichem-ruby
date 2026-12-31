@@ -47,6 +47,16 @@ RSpec.describe AsciiChem::Linter::ChargeBalanceCheck do
     expect(errors_for("Ca(2Cl^-) -> Ca + 2Cl^-")).to be_empty
   end
 
+  it "flags a charge imbalance through a group with multiplicity" do
+    diags = errors_for("Ca(2Cl^-) -> Ca + Cl^-")
+    expect(diags.length).to eq(1)
+    expect(diags.first.message).to match(/reactants -2 vs products -1/)
+  end
+
+  it "does not count bonds as charge" do
+    expect(errors_for("H-O-H -> H_2O")).to be_empty
+  end
+
   it "auto-registers as :charge_balance" do
     expect(AsciiChem::Linter::Registry.names).to include(:charge_balance)
   end

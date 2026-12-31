@@ -13,3 +13,7 @@
 /.idea/
 *.gem
 conformance.json
+
+# Local/scheduled mutation-testing runs (receipts/mutation/report.*); the
+# committed baseline is receipts/mutation/baseline.md.
+receipts/mutation/report.*

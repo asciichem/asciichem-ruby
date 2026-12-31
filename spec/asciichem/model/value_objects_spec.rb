@@ -48,6 +48,39 @@ RSpec.describe "Value objects on Model classes" do
     end
   end
 
+  describe AsciiChem::Model::Identifier do
+    it "supports keyword-init construction" do
+      id = described_class.new(value: "CCO", convention: "smiles")
+      expect(id.value).to eq("CCO")
+      expect(id.convention).to eq("smiles")
+    end
+  end
+
+  describe AsciiChem::Model::Name do
+    it "supports keyword-init construction" do
+      name = described_class.new(content: "water", convention: "iupac")
+      expect(name.content).to eq("water")
+      expect(name.to_s).to eq("water")
+    end
+  end
+
+  describe AsciiChem::Model::Mechanism::Flow do
+    it "supports keyword-init construction" do
+      flow = described_class.new(source: "C", target: "D")
+      expect(flow.source).to eq("C")
+      expect(flow.target).to eq("D")
+    end
+  end
+
+  describe AsciiChem::Model::ZMatrix::ZRow do
+    it "supports keyword-init construction" do
+      row = described_class.new(atom: "H2", ref1: "C1", distance: "1.09")
+      expect(row.atom).to eq("H2")
+      expect(row.ref1).to eq("C1")
+      expect(row.distance).to eq("1.09")
+    end
+  end
+
   describe AsciiChem::Model::Molecule::Meta do
     it "supports name/content" do
       meta = described_class.new(name: "inchi", content: "InChI=...")
