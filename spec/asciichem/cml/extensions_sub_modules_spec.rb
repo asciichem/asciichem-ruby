@@ -107,14 +107,17 @@ RSpec.describe AsciiChem::Cml::Extensions::TopLevel do
   end
 
   describe "HANDLERS registry" do
-    it "covers all eleven construct classes" do
+    it "covers all fourteen construct classes" do
       classes = described_class::HANDLERS.map(&:node_class)
-      expect(classes.length).to eq(11)
+      expect(classes.length).to eq(14)
       expect(classes).to include(AsciiChem::Model::Adduct,
                                  AsciiChem::Model::Crystal,
                                  AsciiChem::Model::Mechanism,
                                  AsciiChem::Model::Electron,
-                                 AsciiChem::Model::Cell)
+                                 AsciiChem::Model::Cell,
+                                 AsciiChem::Model::Polymer,
+                                 AsciiChem::Model::Peptide,
+                                 AsciiChem::Model::NucleicAcid)
     end
   end
 end
