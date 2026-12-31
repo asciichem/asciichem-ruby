@@ -31,12 +31,25 @@ module AsciiChem
     # mode). The message lists the disagreement — never hidden.
     class Conflict < AsciiChem::Error; end
 
+    # The shipped sources' precedence: PubChem first (the default
+    # source), then OPSIN and the additional registries. Registration
+    # order is not load-order deterministic once lazy autoloads fire,
+    # so shipped resolution order is pinned here; other registered
+    # sources follow in registration order.
+    SOURCE_ORDER = Global.freeze(%w[pubchem opsin common_chemistry wikidata chebi chembl])
+
     # The adapter registry is global read-only content: published
     # through Global (copy-on-write, shareable) so every Ractor reads
     # the same registry; nothing per-call lives here.
     class << self
       def adapters
         Global[:resolver_adapters] || {}
+      end
+
+      def ordered_sources
+        registered = adapters
+        shipped = SOURCE_ORDER.filter_map { |name| [name, registered[name]] if registered.key?(name) }
+        shipped + registered.reject { |name, _| SOURCE_ORDER.include?(name) }.to_a
       end
 
       def register(name, adapter)
@@ -55,13 +68,14 @@ module AsciiChem
 
       # Resolves against every registered source (or the selected
       # subset), returning one Substance per source that answers (nil
-      # entries dropped). Sources answer in registration order. A
-      # source-level failure (HTTP error, rejected request) skips that
-      # source — one dead or key-gated endpoint must not poison the
-      # others; callers see what answered. `now` pins the retrieval
-      # clock for recorded-fixture runs (the adapters' seam).
+      # entries dropped). Sources answer in SOURCE_ORDER (shipped)
+      # then registration order. A source-level failure (HTTP error,
+      # rejected request) skips that source — one dead or key-gated
+      # endpoint must not poison the others; callers see what
+      # answered. `now` pins the retrieval clock for recorded-fixture
+      # runs (the adapters' seam).
       def resolve_all(value:, convention:, sources: nil, fetch: nil, cache: nil, refresh: false, now: nil)
-        selected = sources ? Array(sources).map { |s| self[s] } : adapters.values
+        selected = sources ? Array(sources).map { |s| self[s] } : ordered_sources.map(&:last)
         selected.filter_map do |adapter_class|
           adapter = adapter_class.new
           next unless adapter.supports?(convention)
@@ -79,7 +93,7 @@ module AsciiChem
       # registered source. A source-level failure still falls through to
       # the next source.
       def resolve(value:, convention:, sources: nil, fetch: nil, cache: nil, refresh: false, now: nil)
-        selected = sources ? Array(sources).map { |s| self[s] } : adapters.values
+        selected = sources ? Array(sources).map { |s| self[s] } : ordered_sources.map(&:last)
         selected.each do |adapter_class|
           adapter = adapter_class.new
           next unless adapter.supports?(convention)
