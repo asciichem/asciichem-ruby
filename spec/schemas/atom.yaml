@@ -69,4 +69,11 @@ properties:
       the structure it was parsed from (NOT a CIP label; CIP R/S
       naming is derived, not stored). Absent means no stated
       tetrahedral stereo.
+  atomMap:
+    type: string
+    pattern: "^\\d+$"
+    description: |
+      Reaction atom-map number from a SMILES bracket atom (`[C:1]`
+      carries "1"); the canonical AsciiChem text is `@map(1)`.
+      Absent means no atom map.
 additionalProperties: false

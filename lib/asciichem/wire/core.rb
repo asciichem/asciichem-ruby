@@ -20,6 +20,7 @@ module AsciiChem
       attribute :aromatic, :boolean
       attribute :hydrogens, :integer
       attribute :chirality, :string
+      attribute :atom_map, :string
       json do
         map "element", to: :element
         map "isotope", to: :isotope
@@ -33,6 +34,7 @@ module AsciiChem
         map "aromatic", to: :aromatic
         map "chirality", to: :chirality
         map "hydrogens", to: :hydrogens
+        map "atomMap", to: :atom_map
       end
     end
 
