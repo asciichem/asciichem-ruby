@@ -84,4 +84,11 @@ RSpec.describe AsciiChem::Model::Bond do
       expect(AsciiChem.parse("H_2C=CH_2").to_text).to eq("H_2C=CH_2")
     end
   end
+
+  describe "#direction" do
+    it "exposes the direction on single bonds only" do
+      expect(described_class.new(kind: :single, direction: "/").direction).to eq("/")
+      expect(described_class.new(kind: :double, direction: "/").direction).to be_nil
+    end
+  end
 end

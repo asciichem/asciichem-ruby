@@ -266,3 +266,16 @@ RSpec.describe "hydrogen implicit subscripts", type: :feature do
     expect(atom.ring_closures.to_s).to eq("1")
   end
 end
+
+RSpec.describe AsciiChem::Parser do
+  describe "error messages" do
+    it "reports the line, column and snippet for an error on a later line" do
+      expect { AsciiChem.parse("H_2O\nCa ^2+\nH_2O") }.to raise_error(AsciiChem::ParseError) do |error|
+        expect(error.message).to include("Parse error at line 2, col 2")
+        expect(error.message).to include("...Ca ^2+...")
+        # The caret sits one column into the snippet (two-space indent + col-1).
+        expect(error.message.lines.last).to eq("   ^")
+      end
+    end
+  end
+end

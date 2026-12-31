@@ -179,6 +179,46 @@ A violation raises `AsciiChem::LimitError` (a `ParseError` subclass) with the
 message `input limit exceeded: ...`. The nesting scan skips quoted text and
 backtick math; SMILES and molfile inputs are size-capped only.
 
+== Mutation testing
+
+`scripts/mutation_test.rb` measures whether the spec suite catches a code
+defect: it injects small source mutants into `lib/asciichem` (operator
+replacement, boolean/condition negation, literal flips) and runs the related
+specs against each mutant on its own temporary copy of `lib/` (via
+`rspec -I`, so the working tree is never modified). A mutant the specs fail
+on is *killed*; one they still pass is *survived* — a behaviour the suite
+does not pin. Zero new dependencies (stdlib only); issue
+https://github.com/asciichem/asciichem-ruby/issues/354[asciichem-ruby#354].
+
+[source,sh]
+----
+bundle exec ruby scripts/mutation_test.rb                    # core scope, 120 mutants, 15 min budget
+bundle exec ruby scripts/mutation_test.rb --limit 0          # every core-scope mutant
+bundle exec ruby scripts/mutation_test.rb --budget 300 --limit 40
+bundle exec ruby scripts/mutation_test.rb --all --budget 3600 # all lib/asciichem/**/*.rb
+bundle exec ruby scripts/mutation_test.rb --paths lib/asciichem/model/atom.rb
+----
+
+The *core scope* is the model, text formatter, linter, parser, transform,
+limits, reaction roles, ring bonds, and wire adapter. `--limit` samples
+round-robin across files under a deterministic shuffle seed; `--budget` caps
+wall-clock time. Reports land in `receipts/mutation/report.md` (score +
+per-file table + surviving mutants) and `report.json` (machine form); the
+weekly `Mutation testing` workflow runs the same script and uploads the
+report artifact and job summary.
+
+*Baseline* (seed 1, full core scope — 448 mutants, link:receipts/mutation/baseline.md[receipts/mutation/baseline.md]):
+*82.6% mutation score* — 370 killed, 78 survived, 0 timeout. The first triage
+pass added specs for survivors in the core paths (model value objects and
+text markers, the text formatter's beyond-formulas constructs, linter
+boundary checks, parser error formatting, reaction condition roles); the
+remaining survivors (parser position handling, transform edge guards,
+linter numeric coercion) are the next triage targets.
+
+The runner also surfaced one spec bug: the linter registry spec reloaded
+check files from the source tree by `__dir__`, silently replacing a mutated
+`-I` lib mid-run; it now resolves the linter directory through `$LOAD_PATH`.
+
 == Threads and Ractors
 
 The Ractor boundary follows one rule: **global read-only content is

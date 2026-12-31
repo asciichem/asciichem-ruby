@@ -18,4 +18,11 @@ RSpec.describe AsciiChem::Model::ElectronConfiguration do
       expect(ts.to_s).to eq("^3P_2")
     end
   end
+
+  describe "#to_s" do
+    it "includes the term symbol when present" do
+      ec = described_class.new(orbitals: [["1s", "2"], ["2s", "2"]], term_symbol: "^3P_2")
+      expect(ec.to_s).to eq("ElectronConfig(1s^2 2s^2 ^3P_2)")
+    end
+  end
 end

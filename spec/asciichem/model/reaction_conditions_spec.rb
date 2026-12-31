@@ -61,4 +61,14 @@ RSpec.describe 'Reaction conditions entries' do
       expect(AsciiChem.parse(text).to_text).to eq(text)
     end
   end
+
+  it "skips an empty condition bracket" do
+    expect(entries_for("A ->[] B")).to be_empty
+    expect(entries_for("A ->[  ] B")).to be_empty
+  end
+
+  it "keeps a bare role word as free text without a colon" do
+    entries = entries_for("A ->[cat] B")
+    expect(entries.map { |e| [e.role, e.value] }).to eq([[nil, "cat"]])
+  end
 end

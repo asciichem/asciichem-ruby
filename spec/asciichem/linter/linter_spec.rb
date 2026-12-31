@@ -61,6 +61,11 @@ RSpec.describe AsciiChem::Linter do
       expect(lint("H_{2}O -> H_2O_2").first.details).to eq("O" => [1, 2])
     end
 
+    it "counts an element present on only one side as zero on the other" do
+      diagnostic = lint("H_2 -> H_2O").first
+      expect(diagnostic.details).to eq("O" => [0, 1])
+    end
+
     it "applies the coefficient of a molecule nested in a group" do
       expect(lint("Cu(2H_2O) -> Cu + 2H_2O")).to be_empty
       expect(lint("Cu(2H_2O) -> Cu + H_2O").first.details).to eq("H" => [4, 2], "O" => [2, 1])
@@ -82,6 +87,11 @@ RSpec.describe AsciiChem::Linter do
       diagnostics = lint("Xx-2Yy")
       infos = diagnostics.select { |d| d.severity == :info }
       expect(infos.length).to be >= 1
+    end
+
+    it "accepts an atom loaded at exactly its maximum valence" do
+      # Oxygen in water: two single bonds, bond order 2 == max valence 2.
+      expect(lint("H-O-H").select { |d| d.severity == :error }).to be_empty
     end
   end
 
@@ -106,6 +116,16 @@ RSpec.describe AsciiChem::Linter do
       expect(infos.length).to be >= 1
       expect(infos.any? { |d| d.message.include?("periodic table") }).to be(true)
     end
+
+    it "errors when the stated atomic number does not match the element" do
+      errors = lint("^14_8C").select { |d| d.severity == :error }
+      expect(errors.length).to eq(1)
+      expect(errors.first.message).to include("Stated atomic number 8 does not match C")
+    end
+
+    it "accepts a stated atomic number that matches the element" do
+      expect(lint("^14_6C").select { |d| d.severity == :error }).to be_empty
+    end
   end
 
   describe "Registry" do
@@ -127,9 +147,14 @@ RSpec.describe AsciiChem::Linter do
     ensure
       described_class::Registry.reset
       # Re-register every built-in check after reset. Globbed so a new
-      # check file is picked up without editing this list.
-      Dir[File.join(__dir__, "..", "..", "..", "lib", "asciichem", "linter", "*_check.rb")]
-        .sort.each { |path| load(path) }
+      # check file is picked up without editing this list. Resolved
+      # through $LOAD_PATH (not __dir__) so the reloaded checks are the
+      # ones this process loaded — an alternate lib dir on -I stays
+      # authoritative instead of being silently replaced by the source
+      # tree (found by the mutation runner).
+      linter_dir = $LOAD_PATH.map { |dir| File.join(dir, "asciichem", "linter") }
+                             .find { |dir| Dir[File.join(dir, "*_check.rb")].any? }
+      Dir[File.join(linter_dir, "*_check.rb")].sort.each { |path| load(path) }
     end
   end
 
