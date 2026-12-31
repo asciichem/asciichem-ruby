@@ -49,7 +49,7 @@ module AsciiChem
       def ordered_sources
         registered = adapters
         shipped = SOURCE_ORDER.filter_map { |name| [name, registered[name]] if registered.key?(name) }
-        shipped + registered.reject { |name, _| SOURCE_ORDER.include?(name) }.to_a
+        shipped + registered.except(*SOURCE_ORDER).to_a
       end
 
       def register(name, adapter)
