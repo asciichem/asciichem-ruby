@@ -79,6 +79,7 @@ module AsciiChem
           map = {}
           each_molecule_in_canonical_order(formula) do |mol|
             index += 1
+            next unless mol.is_a?(AsciiChem::Model::Molecule)
             next if mol.metadata.empty?
 
             map["#{prefix}#{index}"] = data_for(mol)

@@ -173,6 +173,8 @@ RSpec.describe AsciiChem::Cml::Extensions do
       classes = handlers.map(&:node_class)
       expect(classes).to contain_exactly(
         AsciiChem::Model::Adduct,
+        AsciiChem::Model::Electron,
+        AsciiChem::Model::Cell,
         AsciiChem::Model::ElectronConfiguration,
         AsciiChem::Model::EmbeddedMath,
         AsciiChem::Model::Text,

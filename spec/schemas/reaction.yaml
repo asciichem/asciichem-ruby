@@ -13,11 +13,15 @@ properties:
   reactants:
     type: array
     items:
-      $ref: "molecule.yaml"
+      oneOf:
+      - $ref: "molecule.yaml"
+      - $ref: "electron.yaml"
   products:
     type: array
     items:
-      $ref: "molecule.yaml"
+      oneOf:
+      - $ref: "molecule.yaml"
+      - $ref: "electron.yaml"
   arrow:
     default: forward
     enum: [forward, reverse, equilibrium, resonance, donation, removal]

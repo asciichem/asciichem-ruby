@@ -140,6 +140,19 @@ module AsciiChem
         adduct.components.map { |c| render_node(c) }.join(" · ")
       end
 
+      # The free electron (grammar v0.12.0): canonical `e^-`.
+      def visit_electron(electron)
+        "#{electron.coefficient}e^#{electron.charge}"
+      end
+
+      def visit_half_cell(half_cell)
+        half_cell.species.map { |s| render_node(s) }.join(" | ")
+      end
+
+      def visit_cell(cell)
+        "#{render_node(cell.left)} || #{render_node(cell.right)}"
+      end
+
       def visit_mechanism(mech)
         AsciiChem::Formatter.render(:text, mech)
       end

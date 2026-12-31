@@ -179,6 +179,21 @@ module AsciiChem
         adduct.components.map { |c| render_node(c) }.join("&middot;")
       end
 
+      # The free electron (grammar v0.12.0): coefficient, `e`, charge
+      # as a superscript.
+      def visit_electron(electron)
+        prefix = electron.coefficient.nil? || electron.coefficient.to_s.empty? ? "" : escape(electron.coefficient)
+        "#{prefix}e<sup>#{escape(electron.charge)}</sup>"
+      end
+
+      def visit_half_cell(half_cell)
+        half_cell.species.map { |s| render_node(s) }.join(" | ")
+      end
+
+      def visit_cell(cell)
+        "#{render_node(cell.left)} || #{render_node(cell.right)}"
+      end
+
       def visit_mechanism(mech)
         parts = [%(<span class="asciichem-mechanism">)]
         return parts.join + '</span>' if mech.steps.empty? && mech.spectators.empty?

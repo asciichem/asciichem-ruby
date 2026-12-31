@@ -1,0 +1,23 @@
+%YAML 1.2
+---
+$id: "https://github.com/asciichem/asciichem-model/v1/electron"
+title: AsciiChem Electron node
+description: |
+  The free electron (grammar v0.12.0): a first-class species in
+  half-reactions (`Fe^3+ + e^- -> Fe^2+`) and electrode notation.
+  `e^-` carries charge "-", `e^+` charge "+"; a leading coefficient
+  counts electrons (`2e^-`).
+type: object
+required: [type, charge]
+properties:
+  type:
+    const: electron
+  coefficient:
+    type: string
+    pattern: "^\\d+$"
+    description: Stoichiometric coefficient ("2" in 2e^-).
+  charge:
+    type: string
+    enum: ["-", "+"]
+    description: Charge of one electron (e^- is "-", e^+ is "+").
+additionalProperties: false

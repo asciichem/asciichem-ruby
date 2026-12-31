@@ -33,7 +33,7 @@ module AsciiChem
     class PargEngine
       # Version the vendored artifact was built from; the load fails
       # loudly on drift so the engine never runs a stale grammar.
-      PARG_GRAMMAR_VERSION = '0.11.0'
+      PARG_GRAMMAR_VERSION = '0.12.0'
 
       ARTIFACT_PATH = Global.freeze(File.expand_path('parg/asciichem.json', __dir__))
 

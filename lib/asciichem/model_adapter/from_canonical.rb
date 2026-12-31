@@ -286,13 +286,24 @@ module AsciiChem
       def reactants_from_canonical(list)
         return [] unless list
 
-        list.reactants.map { |r| molecule_from_canonical(r.substance.molecule) }
+        list.reactants.map { |r| term_from_canonical(r.substance.molecule) }
       end
 
       def products_from_canonical(list)
         return [] unless list
 
-        list.products.map { |p| molecule_from_canonical(p.substance.molecule) }
+        list.products.map { |p| term_from_canonical(p.substance.molecule) }
+      end
+
+      # Inverse of ToCanonical#electron_to_canonical: an atom-less
+      # molecule titled `electron` (or `electron:+`) restores the free
+      # electron term (grammar v0.12.0).
+      def term_from_canonical(molecule)
+        title = molecule.title.to_s
+        return molecule_from_canonical(molecule) unless title == 'electron' || title.start_with?('electron:')
+
+        charge = title.start_with?('electron:') ? title.split(':', 2)[1] : '-'
+        AsciiChem::Model::Electron.new(coefficient: molecule.count, charge: charge)
       end
 
       def conditions_from_canonical(reaction)

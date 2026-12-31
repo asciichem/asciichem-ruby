@@ -25,7 +25,7 @@ module AsciiChem
     CORE_INGEST_TYPES = %w[
       formula atom molecule group bond identifier name reaction
       reaction-cascade electron-configuration embedded-math text
-      mechanism crystal adduct
+      mechanism crystal adduct electron cell
     ].freeze
 
     class << self
@@ -55,6 +55,8 @@ module AsciiChem
         when AsciiChem::Model::Text then text_to_wire(node)
         when AsciiChem::Model::Mechanism then mechanism_to_wire(node)
         when AsciiChem::Model::Adduct then adduct_to_wire(node)
+        when AsciiChem::Model::Electron then electron_to_wire(node)
+        when AsciiChem::Model::Cell then cell_to_wire(node)
         when AsciiChem::Model::Spectrum then spectrum_to_wire(node)
         when AsciiChem::Model::Crystal then crystal_to_wire(node)
         when AsciiChem::Model::ZMatrix then zmatrix_to_wire(node)
@@ -95,6 +97,9 @@ module AsciiChem
           wire.steps = hash.fetch('steps', []).map { |child| wire_tree_from_hash(child) }
         when 'adduct'
           wire.components = hash.fetch('components', []).map { |child| wire_tree_from_hash(child) }
+        when 'cell'
+          wire.left = hash.fetch('left', []).map { |child| wire_tree_from_hash(child) }
+          wire.right = hash.fetch('right', []).map { |child| wire_tree_from_hash(child) }
         when 'mechanism'
           wire.steps = hash.fetch('steps', []).map do |step_hash|
             step = AsciiChem::Wire::MechanismStep.from_json(Yeptris::JSON.dump(step_hash))
@@ -207,10 +212,32 @@ module AsciiChem
       def reaction_to_wire(node)
         AsciiChem::Wire::Reaction.new(
           type: 'reaction',
-          reactants: node.reactants.map { |m| molecule_to_wire(m) },
-          products: node.products.map { |m| molecule_to_wire(m) },
+          reactants: node.reactants.map { |m| term_to_wire(m) },
+          products: node.products.map { |m| term_to_wire(m) },
           arrow: node.arrow.to_s,
           conditions: conditions_to_wire(node.conditions)
+        )
+      end
+
+      # A reaction term is a molecule or a free electron (grammar
+      # v0.12.0).
+      def term_to_wire(node)
+        node.is_a?(AsciiChem::Model::Electron) ? electron_to_wire(node) : molecule_to_wire(node)
+      end
+
+      def electron_to_wire(node)
+        AsciiChem::Wire::Electron.new(
+          type: 'electron',
+          coefficient: node.coefficient,
+          charge: node.charge
+        )
+      end
+
+      def cell_to_wire(node)
+        AsciiChem::Wire::Cell.new(
+          type: 'cell',
+          left: node.left.species.map { |m| molecule_to_wire(m) },
+          right: node.right.species.map { |m| molecule_to_wire(m) }
         )
       end
 
@@ -431,10 +458,32 @@ module AsciiChem
                      AsciiChem::Model::Reaction::Conditions.new(above: wire.conditions.above,
                                                                 below: wire.conditions.below)
         AsciiChem::Model::Reaction.new(
-          reactants: Array(wire.reactants).map { |m| molecule_from_wire(m) },
-          products: Array(wire.products).map { |m| molecule_from_wire(m) },
+          reactants: Array(wire.reactants).map { |m| term_from_wire(m) },
+          products: Array(wire.products).map { |m| term_from_wire(m) },
           arrow: wire.arrow.to_sym,
           conditions: conditions
+        )
+      end
+
+      def term_from_wire(wire)
+        wire.type == 'electron' ? electron_from_wire(wire) : molecule_from_wire(wire)
+      end
+
+      def electron_from_wire(wire)
+        AsciiChem::Model::Electron.new(
+          coefficient: wire.coefficient,
+          charge: wire.charge
+        )
+      end
+
+      def cell_from_wire(wire)
+        AsciiChem::Model::Cell.new(
+          left: AsciiChem::Model::HalfCell.new(
+            species: Array(wire.left).map { |m| molecule_from_wire(m) }
+          ),
+          right: AsciiChem::Model::HalfCell.new(
+            species: Array(wire.right).map { |m| molecule_from_wire(m) }
+          )
         )
       end
 

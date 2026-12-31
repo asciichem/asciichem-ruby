@@ -77,6 +77,10 @@ module AsciiChem
           return nil if inner.nil?
 
           inner * node.stoichiometric_coefficient
+        when AsciiChem::Model::Electron
+          # The free electron (grammar v0.12.0): e^- is -1, e^+ is +1,
+          # times the leading coefficient (`2e^-` is -2).
+          node.charge_value * node.stoichiometric_coefficient
         else
           0
         end

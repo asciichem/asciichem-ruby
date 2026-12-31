@@ -353,6 +353,37 @@ module AsciiChem
         mrow
       end
 
+      # The free electron (grammar v0.12.0): `e` with the charge as a
+      # superscript, mirroring the atom charge rendering.
+      def visit_electron(electron)
+        mrow = el("mrow")
+        mrow.add_child(mn(electron.coefficient)) if electron.coefficient
+        base = mi("e")
+        super_node = charge_row(electron.charge) || mo(electron.charge)
+        mrow.add_child(wrap_in_sup(base, super_node))
+        mrow
+      end
+
+      # One half-cell: the species joined by the phase boundary `|`.
+      def visit_half_cell(half_cell)
+        mrow = el("mrow")
+        half_cell.species.each_with_index do |species, index|
+          mrow.add_child(mo("|")) if index.positive?
+          mrow.add_child(render_node(species))
+        end
+        mrow
+      end
+
+      # The electrochemical cell: two half-cells joined by the salt
+      # bridge `||`.
+      def visit_cell(cell)
+        mrow = el("mrow")
+        mrow.add_child(render_node(cell.left))
+        mrow.add_child(mo("||"))
+        mrow.add_child(render_node(cell.right))
+        mrow
+      end
+
       def visit_mechanism(mech)
         mrow = el("mrow")
         mrow.add_child(mi("mechanism"))

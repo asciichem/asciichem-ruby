@@ -33,6 +33,8 @@ module AsciiChem
     autoload :Text, "asciichem/wire/chemistry"
     autoload :Mechanism, "asciichem/wire/extended"
     autoload :MechanismStep, "asciichem/wire/extended"
+    autoload :Electron, "asciichem/wire/extended"
+    autoload :Cell, "asciichem/wire/extended"
     autoload :Spectrum, "asciichem/wire/extended"
     autoload :SpectrumPeak, "asciichem/wire/extended"
     autoload :Crystal, "asciichem/wire/extended"

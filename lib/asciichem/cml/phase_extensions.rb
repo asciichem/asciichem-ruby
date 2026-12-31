@@ -25,6 +25,8 @@ module AsciiChem
         prefix = ID_PREFIXES.fetch(:molecule)
         map = {}
         each_molecule_in_canonical_order(formula).each_with_index do |molecule, idx|
+          next unless molecule.is_a?(Model::Molecule)
+
           map["#{prefix}#{idx + 1}"] = molecule.phase if molecule.phase
         end
         map
@@ -74,6 +76,8 @@ module AsciiChem
 
         prefix = ID_PREFIXES.fetch(:molecule)
         each_molecule_in_canonical_order(formula).each_with_index do |molecule, idx|
+          next unless molecule.is_a?(Model::Molecule)
+
           molecule.phase = phase_map["#{prefix}#{idx + 1}"]
         end
         formula

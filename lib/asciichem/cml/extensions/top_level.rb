@@ -61,6 +61,14 @@ module AsciiChem
             element_name: 'adduct'
           ),
           Handler.text_round_trip(
+            node_class: AsciiChem::Model::Electron,
+            element_name: 'electron'
+          ),
+          Handler.text_round_trip(
+            node_class: AsciiChem::Model::Cell,
+            element_name: 'cell'
+          ),
+          Handler.text_round_trip(
             node_class: AsciiChem::Model::ElectronConfiguration,
             element_name: 'electronConfiguration'
           ),

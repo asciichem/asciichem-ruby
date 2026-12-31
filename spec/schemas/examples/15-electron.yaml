@@ -1,0 +1,6 @@
+# 15 — Free electron
+
+# `2e^-`: the coefficiented electron species (grammar v0.12.0).
+type: electron
+coefficient: "2"
+charge: "-"
