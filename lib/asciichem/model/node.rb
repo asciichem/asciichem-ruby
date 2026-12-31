@@ -76,6 +76,11 @@ module AsciiChem
         AsciiChem::Smiles.write(self)
       end
 
+      # Minimal CIF for a crystal (or a Formula containing crystals).
+      def to_cif
+        AsciiChem::Cif.write(self)
+      end
+
       # Molfile V2000 for a Molecule. Authored coordinates win; a
       # deterministic 2D layout is computed otherwise.
       def to_molfile(name: nil)
