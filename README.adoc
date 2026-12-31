@@ -50,6 +50,10 @@ formula.to_text    # => "H_2O"  (round trip)
 
 The parsed model is the canonical form: MathML, HTML, LaTeX, text,
 linear and 2D structural SVG, and CML are views over the same tree.
+Embedded math (`K_c = 1` between backticks) additionally renders to OMML
+(`to_omml` / `convert -t omml`) through the Plurimath family's OMML
+model — non-math nodes raise `FormatError`; multiple embedded-math nodes
+emit one `<m:oMathPara>` document per node.
 
 === Structures: SMILES and molfile in, AsciiChem out
 
