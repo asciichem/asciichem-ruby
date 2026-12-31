@@ -26,16 +26,29 @@ properties:
           description: |
             Electron-flow markers drawn for this step: the source
             (a bond or species, verbatim) the arrow starts at and
-            the target it points to. Atom-level binding is not yet
-            represented.
+            the target it points to. An endpoint may be an atom-map
+            reference (`:N`): `sourceAtomMap` / `targetAtomMap`
+            carry the map number (asciichem-ruby#351), binding the
+            flow arrow to the mapped atom for reaction-centre
+            validation.
           items:
             type: object
             required: [source, target]
             properties:
               source:
                 type: string
+                description: The source endpoint text (`:N` for an atom-map reference).
               target:
                 type: string
+                description: The target endpoint text (`:N` for an atom-map reference).
+              sourceAtomMap:
+                type: string
+                pattern: "^\\d+$"
+                description: The source atom-map number when the source endpoint is `:N`.
+              targetAtomMap:
+                type: string
+                pattern: "^\\d+$"
+                description: The target atom-map number when the target endpoint is `:N`.
             additionalProperties: false
       additionalProperties: false
   spectators:

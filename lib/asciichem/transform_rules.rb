@@ -654,8 +654,20 @@ module AsciiChem
                     '(expected "SOURCE > TARGET")'
             end
 
-            Model::Mechanism::Flow.new(source: source, target: target)
+            source_text, source_map = parse_flow_endpoint(source)
+            target_text, target_map = parse_flow_endpoint(target)
+            Model::Mechanism::Flow.new(
+              source: source_text, target: target_text,
+              source_map: source_map, target_map: target_map
+            )
           end
+        end
+
+        # `:N` is an atom-map reference (digit string); any other
+        # endpoint stays verbatim.
+        def parse_flow_endpoint(text)
+          match = /\A:(\d+)\z/.match(text)
+          match ? [":#{match[1]}", match[1]] : [text, nil]
         end
   
         def parse_entries(str)

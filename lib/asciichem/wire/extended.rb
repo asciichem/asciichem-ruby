@@ -9,9 +9,15 @@ module AsciiChem
     class MechanismFlow < Lutaml::Model::Serializable
       attribute :source, :string
       attribute :target, :string
+      # Atom-map references (#351): the map number when the endpoint
+      # is `:N` (the canonical source/target text stays `:N`).
+      attribute :source_map, :string
+      attribute :target_map, :string
       json do
         map "source", to: :source
         map "target", to: :target
+        map "sourceAtomMap", to: :source_map
+        map "targetAtomMap", to: :target_map
       end
     end
 

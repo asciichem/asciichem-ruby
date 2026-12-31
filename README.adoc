@@ -477,6 +477,35 @@ AsciiChem.parse("Zn(s) | Zn^2+(aq) || Cu^2+(aq) | Cu(s)").nodes.first
   electrons/cells through the `aci:` text channel (reaction electrons
   ride as atom-less molecules titled `electron`).
 
+== Atom-mapped mechanisms
+
+Mechanism electron-flow markers bind to reaction atoms through the
+`@map(n)` atom maps (asciichem-ruby#351):
+
+[source,ruby]
+----
+src = "mechanism{\n  s1: C@map(1)-Br@map(2) + O@map(3) -> C@map(1)-O@map(3) + Br@map(2) | flow: :2 > :3\n}"
+formula = AsciiChem.parse(src)
+flow = formula.nodes.first.steps.first.flows.first
+flow.source_map   # => "2"
+flow.target_map   # => "3"
+formula.to_text   # round-trips the :N endpoints
+AsciiChem::Linter.run(formula)   # => [] (clean reaction centre)
+----
+
+- **Mapped flow endpoints** — any flow endpoint may be `:N` (an atom
+  map id) instead of plain text; mixed flows such as `C-Br > :1` are
+  allowed. The wire form carries `sourceAtomMap` / `targetAtomMap`
+  beside the canonical `source` / `target` endpoint text, and CML
+  round-trips through the mechanism text carrier.
+- **Reaction-centre validation** (`MechanismFlowCheck`, registered as
+  `:mechanism_flow`) parses each step's reaction and compares the
+  mapped atoms' bond-order sums across the reactants and products:
+  `flow-source-not-broken` (source atom keeps its bonds),
+  `flow-target-not-formed` (target atom gains no bond), and
+  `unmapped-flow` (a mapped atom absent from its expected side is an
+  error; a plain-text endpoint with no map is a warning).
+
 == Threads and Ractors
 
 The Ractor boundary follows one rule: **global read-only content is

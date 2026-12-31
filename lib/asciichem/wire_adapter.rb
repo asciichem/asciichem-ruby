@@ -305,7 +305,10 @@ module AsciiChem
           label: step.label,
           reaction: mechanism_reaction_to_wire(step.reaction),
           flows: (step.flows || []).map do |flow|
-            AsciiChem::Wire::MechanismFlow.new(source: flow.source, target: flow.target)
+            AsciiChem::Wire::MechanismFlow.new(
+              source: flow.source, target: flow.target,
+              source_map: flow.source_map, target_map: flow.target_map
+            )
           end
         )
       end
@@ -509,7 +512,10 @@ module AsciiChem
           label: step.label,
           reaction: from_wire(step.reaction).to_text,
           flows: Array(step.flows).map do |flow|
-            AsciiChem::Model::Mechanism::Flow.new(source: flow.source, target: flow.target)
+            AsciiChem::Model::Mechanism::Flow.new(
+              source: flow.source, target: flow.target,
+              source_map: flow.source_map, target_map: flow.target_map
+            )
           end
         )
       end
