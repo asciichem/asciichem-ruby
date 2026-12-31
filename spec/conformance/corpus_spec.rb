@@ -277,6 +277,39 @@ RSpec.describe 'asciichem-tests conformance corpus' do
     end
   end
 
+  # JCAMP-DX ingestion and the spectrum stick-plot SVG goldens
+  # (asciichem-ruby#347).
+  jcamp_cases = cases.select { |c| c.key?('jcamp') && c.key?('parses') }
+  jcamp_cases.each do |fixture|
+    id = fixture.fetch('id')
+    source = fixture.fetch('jcamp')
+
+    if fixture.fetch('parses')
+      it "#{id} imports JCAMP-DX to canonical spectrum text" do
+        expect(AsciiChem::Jcamp.parse(source).to_text).to eq(fixture.fetch('text'))
+      end
+    else
+      it "#{id} rejects malformed JCAMP-DX" do
+        expect { AsciiChem::Jcamp.parse(source) }
+          .to raise_error(AsciiChem::ParseError) { |error|
+            fixture.fetch('errorIncludes', []).each do |fragment|
+              expect(error.message).to include(fragment)
+            end
+          }
+      end
+    end
+  end
+
+  spectrum_svg_cases = cases.select { |c| c.key?('spectrumSvg') }
+  spectrum_svg_cases.each do |fixture|
+    id = fixture.fetch('id')
+
+    it "#{id} renders the spectrum stick plot" do
+      expect(AsciiChem.parse(fixture.fetch('input')).to_svg)
+        .to eq(fixture.fetch('spectrumSvg'))
+    end
+  end
+
   molfile_cases = cases.select { |c| c.key?('molfile') && c.key?('parses') }
   molfile_cases.each do |fixture|
     id = fixture.fetch('id')

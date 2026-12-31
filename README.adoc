@@ -314,6 +314,52 @@ asciichem convert -i "crystal[NaCl](a=5.64,sg=Fm-3m){Na@f(0,0,0)}" -t cif
   `atom_title` or `<Element><n>`. `crystal → CIF → import` reproduces
   the same model; atoms must carry fractional coordinates.
 
+== JCAMP-DX and spectrum plots
+
+JCAMP-DX import and the spectrum stick-plot SVG formatter (issue
+https://github.com/asciichem/asciichem-ruby/issues/347[asciichem-ruby#347]):
+
+[source,ruby]
+----
+AsciiChem::Jcamp.parse(source)  # => Model::Formula (one Spectrum)
+AsciiChem.parse_jcamp(source)   # the same, top-level convenience
+spectrum.to_svg                 # stick-plot SVG (same as the SVG formatter)
+----
+
+[source,sh]
+----
+asciichem convert -f ethanol.jdx --from jcamp -t text
+asciichem convert -f ethanol.jdx --from jcamp -t svg
+----
+
+- **Import** (`--from jcamp`, alias `--from jdx`) reads JCAMP-DX LDRs up to
+  `##END=` and one data record. LDRs: `TITLE`, `JCAMP-DX`, `DATA TYPE`
+  (`INFRARED`/`NMR`/`MASS`/`RAMAN`/`UV/VIS` spectra map to `ir`/`nmr`/`ms`/
+  `raman`/`uv-vis`), `XUNITS`/`YUNITS` (kept as the `xunits`/`yunits`
+  spectrum params), `FIRSTX`, `LASTX`, `NPOINTS`, `XFACTOR`, `YFACTOR`,
+  `FIRSTY`. Known metadata records (`ORIGIN`, `OWNER`, `CAS REGISTRY NO`,
+  `DATA CLASS`, `DATE`, `TIME`, `RESOLUTION`, `MOLFORM`, `TEMPERATURE`,
+  `PRESSURE`, `CONCENTRATION`, `SAMPLING PROCEDURE`, `PATH LENGTH`,
+  `BLOCKS`, `MAXY`, `MINY`, `DELTAX`) and `##$...` comment records are
+  accepted and skipped; `$$` comments are stripped. Data forms:
+  `##PEAK TABLE=(XY..XY)`, `##XYPOINTS=(XY..XY)`, and `##XYDATA=(XY..XY)`
+  (inline pairs) or `##XYDATA=(X++(Y..Y))` (AFFN rows: each line's first
+  value is the row's X, followed by Y values at the FIRSTX/LASTX step).
+  Packed encodings (`DIF`, `DUP`, `AFSQ`) reject as unsupported. Values are
+  scaled by `XFACTOR`/`YFACTOR`; `NPOINTS` must match the X++ point count.
+  Malformed records, unsupported records/data types/forms, invalid numbers,
+  odd pair counts, missing `##END=` (truncated files), and duplicate data
+  records raise a positioned `ParseError`.
+- **Stick-plot SVG** — `-t svg` (and `to_svg`) dispatches on the node type:
+  a Spectrum renders as a 480×320 plot with X/Y axes, ticks and unit labels
+  (`position`, `intensity`, with the spectrum's `xunits`/`yunits` when
+  present), one stick per peak proportional to its intensity, a title from
+  the type and `title` param, and accessible `<title>`/`<desc>`/`aria-label`.
+  Peaks with a missing or non-numeric intensity (e.g. `broad`) draw at the
+  default intensity 1 — full height when no numeric intensities exist.
+  Numbers are formatted deterministically (integral pixels without `.0`,
+  ticks rounded to 6 decimals, coordinates to 1 decimal).
+
 == Threads and Ractors
 
 The Ractor boundary follows one rule: **global read-only content is
