@@ -274,7 +274,6 @@ asciichem oxidation -i "H_2SO_4" [--json]
   instead of guessing.
 
 == Threads and Ractors
-== Threads and Ractors
 
 The Ractor boundary follows one rule: **global read-only content is
 shared; context is not.**
