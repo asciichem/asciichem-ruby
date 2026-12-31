@@ -243,6 +243,40 @@ RSpec.describe 'asciichem-tests conformance corpus' do
     end
   end
 
+  # CIF interchange (asciichem-ruby#346): crystal import to canonical
+  # text, deterministic export, and positioned rejections.
+  cif_cases = cases.select { |c| c.key?('cif') && c.key?('parses') }
+  cif_cases.each do |fixture|
+    id = fixture.fetch('id')
+    source = fixture.fetch('cif')
+
+    if fixture.fetch('parses')
+      it "#{id} imports CIF to canonical text" do
+        parsed = AsciiChem::Cif.parse(source)
+        expect(parsed.to_text).to eq(fixture.fetch('text'))
+
+        if fixture.key?('writtenCif')
+          expect(AsciiChem::Cif.write(parsed)).to eq(fixture.fetch('writtenCif'))
+        end
+
+        if fixture['cifRoundTrip']
+          reimported = AsciiChem::Cif.parse(AsciiChem::Cif.write(parsed))
+          expect(reimported).to eq(parsed)
+          expect(reimported.to_text).to eq(fixture.fetch('text'))
+        end
+      end
+    else
+      it "#{id} rejects malformed CIF" do
+        expect { AsciiChem::Cif.parse(source) }
+          .to raise_error(AsciiChem::ParseError) { |error|
+            fixture.fetch('errorIncludes', []).each do |fragment|
+              expect(error.message).to include(fragment)
+            end
+          }
+      end
+    end
+  end
+
   molfile_cases = cases.select { |c| c.key?('molfile') && c.key?('parses') }
   molfile_cases.each do |fixture|
     id = fixture.fetch('id')
