@@ -46,6 +46,10 @@ module AsciiChem
         AsciiChem::Formatter.render(:latex, self)
       end
 
+      def to_omml
+        AsciiChem::Formatter.render(:omml, self)
+      end
+
       def to_svg
         AsciiChem::Formatter.render(:svg, self)
       end
