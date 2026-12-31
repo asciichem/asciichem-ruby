@@ -27,6 +27,7 @@ module AsciiChem
   autoload :Greek, "asciichem/greek"
   autoload :Identifiers, "asciichem/identifiers"
   autoload :Inchi, "asciichem/inchi"
+  autoload :Jcamp, "asciichem/jcamp"
   autoload :Layout, "asciichem/layout"
   autoload :Linter, "asciichem/linter"
   autoload :Model, "asciichem/model"
@@ -78,6 +79,11 @@ module AsciiChem
   # semantic model: one Model::Crystal per data block.
   def self.parse_cif(source)
     Cif.parse(source)
+  end
+
+  # Ingests JCAMP-DX into the semantic model: one Model::Spectrum.
+  def self.parse_jcamp(source)
+    Jcamp.parse(source)
   end
 
   # Prepares worker Ractors; call once on the main Ractor before

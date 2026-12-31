@@ -15,6 +15,8 @@ module AsciiChem
       BASELINE    = 30
 
       def visit_formula(formula)
+        return SpectrumPlot.new(formula.nodes.first).render if formula.nodes.length == 1 && formula.nodes.first.is_a?(Model::Spectrum)
+
         nodes = formula.nodes
         rows = layout_rows(nodes)
         width = rows.map { |r| layout_width(r) }.max
@@ -123,7 +125,7 @@ module AsciiChem
       end
 
       def visit_spectrum(spectrum)
-        AsciiChem::Formatter.render(:text, spectrum)
+        SpectrumPlot.new(spectrum).render
       end
 
       def visit_calculation(calc)
