@@ -360,6 +360,61 @@ asciichem convert -f ethanol.jdx --from jcamp -t svg
   Numbers are formatted deterministically (integral pixels without `.0`,
   ticks rounded to 6 decimals, coordinates to 1 decimal).
 
+== mhchem import
+
+Import of the widely used LaTeX `mhchem` notation (`\ce{...}` / `\pu{...}`)
+into the semantic model (issue
+https://github.com/asciichem/asciichem-ruby/issues/345[asciichem-ruby#345]):
+
+[source,ruby]
+----
+AsciiChem::Mhchem.parse('\ce{2H2 + O2 -> 2H2O}')  # => Model::Formula
+AsciiChem.parse_mhchem('\ce{Ca^{2+}}')           # the same, top-level
+AsciiChem::Mhchem.translate('\ce{H2O}')          # => "H_2O" (AsciiChem text)
+----
+
+[source,sh]
+----
+asciichem convert -i '\ce{2H2 + O2 -> 2H2O}' --from mhchem -t text
+----
+
+The importer translates the supported `mhchem` subset into canonical
+AsciiChem text and parses that with the one parser, so the result is always
+the AsciiChem model:
+
+- **Formulas** — subscripts from digits (`H2O` → `H_2O`), explicit `_`/`^`
+  groups (`H_{2}O`, `Ca^{2+}`, `SO4^{2-}`), isotope prefixes
+  (`^{14}C`, `^14C` → `^14C`; left subscripts `^{14}_{6}C` → `^14_6C`),
+  charges with `^` or a trailing sign (`Ca^{2+}`, `SO4^2-`, `Na+`,
+  `Fe3+`), coefficients (`2 H2O` → `2H_2O`), groups (`Ca(OH)2` →
+  `Ca(OH)_2`), and states `(s)`/`(l)`/`(g)`/`(aq)` (also the
+  `\text{(l)}` form the LaTeX formatter emits).
+- **Reactions** — `->`, `<-`, `<=>`, `<->`; mhchem's shifted arrows
+  `<=>>` and `<<=>` map to the equilibrium arrow `<=>` (the model has no
+  shift distinction); conditions `->[above]` / `->[][below]` /
+  `->[above][below]` (plain text only); arrow chains (`A -> B -> C`) as
+  cascades.
+- **Bonds** — bare `-`, `=`, `#` and `\bond{...}`: `-`/`=`/`#` as
+  themselves, `\bond{->}` → `~>` (dative), `\bond{>}` → `>-` (wedge),
+  `\bond{<}` → `-<` (hash), `\bond{~}` → `~~` (wavy). The literal
+  AsciiChem bonds (`~>`, `>-`, `-<`, `~~`) and LaTeX's `\equiv{}` (from
+  `to_latex`) are accepted too.
+- **Adducts** — `.` and `\cdot` (`CuSO4.5H2O`, `CuSO4\cdot 5H2O` →
+  `CuSO_4 . 5H_2O`).
+- **`\pu{...}` and `$...$` math** — mapped to an embedded-math node with
+  the content verbatim (`` `123 kJ mol-1` ``); math rendering stays
+  Plurimath.
+- **Errors** — every unsupported construct rejects with a positioned
+  `ParseError` (`mhchem: <reason> at character N`): text outside macros,
+  unknown commands (`\frac`), unsupported superscripts/subscripts,
+  charge on a group (`[Fe(CN)6]^4-`), unsupported `\bond{...}`, missing
+  products/conditions, unterminated macros/groups, non-`\ce` math.
+- **Round trip** — `\ce{...}` imports round-trip through `to_latex` and
+  re-import (`imported model → \ce{...}` → same model). Two documented
+  limits: a below-only arrow condition flattens to the above position
+  in `to_latex`, and `\pu`/`$...$` embedded math is not re-imported
+  through its Plurimath LaTeX.
+
 == Threads and Ractors
 
 The Ractor boundary follows one rule: **global read-only content is

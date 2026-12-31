@@ -34,8 +34,9 @@ module AsciiChem
   autoload :ModelAdapter, "asciichem/model_adapter"
   autoload :Molfile, "asciichem/molfile"
   autoload :Parser, "asciichem/parser"
-  autoload :MechanismGraph,    'asciichem/mechanism_graph'
-  autoload :Perception,        'asciichem/perception'
+  autoload :MechanismGraph, 'asciichem/mechanism_graph'
+  autoload :Mhchem, "asciichem/mhchem"
+  autoload :Perception, 'asciichem/perception'
   autoload :Quantities, "asciichem/quantities"
   autoload :ReactionRoles, 'asciichem/reaction_roles'
   autoload :PeriodicTable, "asciichem/periodic_table"
@@ -84,6 +85,11 @@ module AsciiChem
   # Ingests JCAMP-DX into the semantic model: one Model::Spectrum.
   def self.parse_jcamp(source)
     Jcamp.parse(source)
+  end
+
+  # Ingests mhchem (LaTeX \ce{...} / \pu{...}) into the semantic model.
+  def self.parse_mhchem(source)
+    Mhchem.parse(source)
   end
 
   # Prepares worker Ractors; call once on the main Ractor before
