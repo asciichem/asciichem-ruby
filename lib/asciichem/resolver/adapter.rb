@@ -92,8 +92,6 @@ module AsciiChem
       MAX_RESPONSE_BYTES = AsciiChem::Limits::MAX_RESPONSE_BYTES
 
       def get(url, headers = {}, limit = AsciiChem::Limits::MAX_REDIRECTS)
-        raise Error, "too many redirects" if limit.zero?
-
         uri = URI(url)
         raise Error, "resolver URLs must be https: #{url}" unless uri.is_a?(URI::HTTPS)
 
@@ -102,6 +100,8 @@ module AsciiChem
         case response
         when Net::HTTPSuccess then body
         when Net::HTTPRedirection
+          raise Error, "too many redirects" if limit.zero?
+
           location = response["location"]
           raise Error, "redirect without a location" unless location
 

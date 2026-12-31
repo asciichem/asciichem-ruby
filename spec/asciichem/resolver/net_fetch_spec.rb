@@ -4,6 +4,25 @@ require "spec_helper"
 require "asciichem/resolver"
 
 module NetFetchSpec
+  # Every request answers a 302, so the hop cap is the only outcome.
+  class RedirectingNetFetch < AsciiChem::Resolver::NetFetch
+    attr_reader :requests
+
+    def initialize
+      super
+      @requests = 0
+    end
+
+    private
+
+    def request(_uri, _headers)
+      @requests += 1
+      response = Net::HTTPFound.new("1.1", "302", "Found")
+      response["location"] = "https://example.com/next"
+      [response, nil]
+    end
+  end
+
   # Minimal stand-in for a Net::HTTPResponse: the two methods
   # read_capped uses (header lookup + body streaming).
   FakeResponse = Struct.new(:content_length, :chunks) do
@@ -43,6 +62,13 @@ RSpec.describe AsciiChem::Resolver::NetFetch do
     it "rejects non-https URLs before any request" do
       expect { described_class.new.get("http://example.com/x") }
         .to raise_error(AsciiChem::Error, /must be https/)
+    end
+
+    it "follows at most MAX_REDIRECTS redirects, then raises" do
+      fetch = NetFetchSpec::RedirectingNetFetch.new
+      expect { fetch.get("https://example.com/start") }
+        .to raise_error(AsciiChem::Error, /too many redirects/)
+      expect(fetch.requests).to eq(AsciiChem::Limits::MAX_REDIRECTS + 1)
     end
   end
 end
