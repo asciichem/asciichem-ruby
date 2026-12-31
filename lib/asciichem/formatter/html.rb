@@ -213,6 +213,36 @@ module AsciiChem
         %(<!-- opaque: #{escape(opaque.element_name)} -->)
       end
 
+      # -- Polymers and biologics (asciichem-ruby#353) ----------------
+      #
+      # Polymer repeat units render as `[ … ]<sub>n</sub>` joined by
+      # the adduct connective; peptides and nucleic acids render as a
+      # sequence row in chemical order with terminal caps.
+
+      def visit_polymer(polymer)
+        parts = [%(<span class="asciichem-polymer">)]
+        parts << %(<span class="asciichem-name">[#{escape(polymer.name)}]</span>) if polymer.name
+        fallback = polymer.params && polymer.params["n"]
+        units = Array(polymer.blocks).map do |block|
+          "[#{render_block_body(block)}]#{block_subscript(block, fallback)}"
+        end
+        parts << units.join("&middot;")
+        parts << "</span>"
+        parts.join
+      end
+
+      def visit_polymer_block(block)
+        "[#{render_block_body(block)}]#{block_subscript(block, nil)}"
+      end
+
+      def visit_peptide(peptide)
+        sequence_span("asciichem-peptide", peptide.name, peptide.sequence_tokens)
+      end
+
+      def visit_nucleic_acid(node)
+        sequence_span("asciichem-nucleic-acid", node.name, node.sequence_tokens)
+      end
+
       private
 
       def render_node(node)
@@ -251,6 +281,23 @@ module AsciiChem
           parts << "<dt>#{escape(key)}</dt><dd>#{escape(value)}</dd>"
         end
         parts << '</dl>'
+        parts.join
+      end
+
+      def render_block_body(block)
+        Array(block.nodes).map { |node| render_node(node) }.join
+      end
+
+      def block_subscript(block, fallback)
+        subscript = block.count || fallback
+        subscript ? "<sub>#{escape(subscript)}</sub>" : ""
+      end
+
+      def sequence_span(css_class, name, tokens)
+        parts = [%(<span class="#{css_class}">)]
+        parts << %(<span class="asciichem-name">[#{escape(name)}]</span>) if name
+        parts << escape(tokens.join("-"))
+        parts << "</span>"
         parts.join
       end
     end

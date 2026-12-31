@@ -33,6 +33,7 @@ module AsciiChem
       # the pipe: atom coordinates, charges and isotopes cross into
       # the engine through the V2000 block.
       def identity(molecule)
+        Inchi.reject_not_inchi_able!(molecule)
         identity_of_molfile(AsciiChem::Molfile.write(molecule))
       end
 

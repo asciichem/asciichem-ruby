@@ -38,6 +38,36 @@ module AsciiChem
             memo[key] = val&.strip
           end
         end
+
+        # `key=value` params over a fixed key set (polymers and
+        # biologics, grammar v0.14.0): trimmed, authored order kept,
+        # every value required. An unknown key is a ParseError — never
+        # silently dropped.
+        def parse_named_params(str, kind:, allowed:)
+          return {} unless str
+
+          str.split(',').each_with_object({}) do |pair, memo|
+            text = pair.strip
+            next if text.empty?
+
+            key, value = text.split('=', 2)
+            key = key.to_s.strip
+            if key.empty? || value.nil?
+              raise AsciiChem::ParseError,
+                    "#{kind} parameter #{text.inspect} must be written as key=value"
+            end
+            unless allowed.include?(key)
+              raise AsciiChem::ParseError,
+                    "#{kind} parameter #{key.inspect} is not supported " \
+                    "(allowed: #{allowed.join(', ')})"
+            end
+            value = value.strip
+            if value.empty?
+              raise AsciiChem::ParseError, "#{kind} parameter #{key.inspect} has an empty value"
+            end
+            memo[key] = value
+          end
+        end
       end
 
       # -- top level --------------------------------------------------------
@@ -403,6 +433,35 @@ module AsciiChem
         hash = data.is_a?(Hash) ? data : {}
         MechanismBuilder.new(hash[:mechanism_body]).build
       end
+
+      # -- polymers and biologics (grammar v0.14.0) -----------------------
+
+      rule(polymer_node: subtree(:data)) do
+        hash = data.is_a?(Hash) ? data : {}
+        PolymerBuilder.new(
+          hash[:polymer_name],
+          hash[:polymer_params],
+          hash[:polymer_body]
+        ).build
+      end
+
+      rule(peptide_node: subtree(:data)) do
+        hash = data.is_a?(Hash) ? data : {}
+        PeptideBuilder.new(
+          hash[:peptide_name],
+          hash[:peptide_params],
+          hash[:peptide_body]
+        ).build
+      end
+
+      rule(nucleic_node: subtree(:data)) do
+        hash = data.is_a?(Hash) ? data : {}
+        NucleicBuilder.new(
+          hash[:nucleic_name],
+          hash[:nucleic_params],
+          hash[:nucleic_body]
+        ).build
+      end
   
       # -- internal helpers ------------------------------------------------
   
@@ -697,6 +756,315 @@ module AsciiChem
         end
       end
   
+      # Builds a Polymer from grammar captures (grammar v0.14.0).
+      # Params are `key=value` pairs over the authorable parameter set;
+      # the body is either one repeat-unit fragment (parsed as
+      # AsciiChem) or a `block[Name](n=Count){...}` list joined by the
+      # ` . ` adduct connective at brace depth 0.
+      class PolymerBuilder
+        include BuilderHelpers
+
+        ALLOWED_PARAMS = %w[n head tail dispersity tacticity type ratio].freeze
+        BLOCK_PATTERN = /\Ablock(?:\[([^\]]*)\])?(?:\(([^)]*)\))?\{(.*)\}\z/m
+        BLOCK_SEPARATOR = " . "
+
+        def initialize(name_str, params_str, body_str)
+          @name = strip_value(name_str)
+          @params_str = strip_value(params_str)
+          @body_str = strip_value(body_str)
+        end
+
+        def build
+          Model::Polymer.new(
+            name: @name,
+            params: parse_named_params(@params_str, kind: "polymer", allowed: ALLOWED_PARAMS),
+            blocks: parse_blocks(@body_str)
+          )
+        end
+
+        private
+
+        def parse_blocks(str)
+          if str.nil?
+            raise AsciiChem::ParseError,
+                  "polymer body is required: give a repeat unit or block[...] list"
+          end
+
+          body = str.strip
+          return parse_block_list(body) if body.start_with?("block")
+
+          [Model::PolymerBlock.new(name: nil, count: nil, nodes: repeat_unit_nodes(body))]
+        end
+
+        def repeat_unit_nodes(body)
+          if body.empty?
+            raise AsciiChem::ParseError, "polymer repeat unit is empty"
+          end
+
+          AsciiChem.parse(body).nodes
+        end
+
+        def parse_block_list(body)
+          split_blocks(body).map { |part| parse_block(part) }
+        end
+
+        # Split the block list on the ` . ` connective only at brace
+        # depth 0, so a repeat unit's own braces never split a block.
+        def split_blocks(body)
+          parts = []
+          depth = 0
+          start = 0
+          index = 0
+          while index < body.length
+            char = body[index]
+            if char == "{"
+              depth += 1
+            elsif char == "}"
+              depth -= 1
+            elsif depth.zero? && body[index, BLOCK_SEPARATOR.length] == BLOCK_SEPARATOR
+              parts << body[start...index].strip
+              index += BLOCK_SEPARATOR.length
+              start = index
+              next
+            end
+            index += 1
+          end
+          parts << body[start..].strip
+          if parts.any?(&:empty?)
+            raise AsciiChem::ParseError, "polymer block list has an empty block"
+          end
+
+          parts
+        end
+
+        def parse_block(part)
+          match = BLOCK_PATTERN.match(part)
+          unless match
+            raise AsciiChem::ParseError,
+                  "malformed polymer block #{part.inspect} " \
+                  "(expected block[NAME](n=COUNT){REPEAT UNIT})"
+          end
+
+          Model::PolymerBlock.new(
+            name: strip_value(match[1]),
+            count: parse_block_count(match[2]),
+            nodes: repeat_unit_nodes(match[3].strip)
+          )
+        end
+
+        # Block params: only `n=<count>` is supported (the linter
+        # validates the count value); any other key is rejected.
+        def parse_block_count(str)
+          str = strip_value(str)
+          return nil if str.nil?
+
+          count = nil
+          parse_params(str).each do |key, value|
+            unless key == "n"
+              raise AsciiChem::ParseError,
+                    "polymer block parameter #{key.inspect} is not supported (allowed: n)"
+            end
+            if value.nil? || value.empty?
+              raise AsciiChem::ParseError, "polymer block parameter \"n\" has no value"
+            end
+
+            count = value
+          end
+          count
+        end
+      end
+
+      # Builds a Peptide from grammar captures (grammar v0.14.0).
+      # Parameters: direction (N->C default, or C->N), N and C terminal
+      # caps. The body is a `-`-separated residue sequence; prefix
+      # modifiers (`D-Ala`, `Ac-Ala`) and suffix modifiers (`Ala-NH2`)
+      # become each residue's `modification`.
+      class PeptideBuilder
+        include BuilderHelpers
+
+        ALLOWED_PARAMS = %w[direction N C].freeze
+
+        def initialize(name_str, params_str, body_str)
+          @name = strip_value(name_str)
+          @params_str = strip_value(params_str)
+          @body_str = strip_value(body_str)
+        end
+
+        def build
+          params = parse_named_params(@params_str, kind: "peptide", allowed: ALLOWED_PARAMS)
+          direction = params["direction"] || Model::Peptide::DEFAULT_DIRECTION
+          unless Model::Peptide::DIRECTIONS.include?(direction)
+            raise AsciiChem::ParseError,
+                  "peptide direction #{direction.inspect} is not supported " \
+                  "(allowed: #{Model::Peptide::DIRECTIONS.join(', ')})"
+          end
+
+          Model::Peptide.new(
+            name: @name,
+            direction: direction,
+            n_cap: params["N"],
+            c_cap: params["C"],
+            residues: parse_residues(@body_str)
+          )
+        end
+
+        private
+
+        def parse_residues(str)
+          if str.nil?
+            raise AsciiChem::ParseError,
+                  "peptide body is required: give a residue sequence"
+          end
+
+          residues = []
+          pending_prefix = nil
+          str.split("-", -1).each_with_index do |raw, index|
+            token = raw.strip
+            if token.empty?
+              raise AsciiChem::ParseError,
+                    "peptide sequence has an empty residue token (position #{index + 1})"
+            end
+
+            pending_prefix = consume_token(token, residues, pending_prefix)
+          end
+          if pending_prefix
+            raise AsciiChem::ParseError,
+                  "peptide residue modifier #{pending_prefix.inspect} has no residue"
+          end
+          raise AsciiChem::ParseError, "peptide sequence is empty" if residues.empty?
+
+          residues
+        end
+
+        def consume_token(token, residues, pending_prefix)
+          if Model::Peptide::RESIDUE_CODES.include?(token)
+            residues << Model::PeptideResidue.new(code: token, modification: pending_prefix)
+            nil
+          elsif Model::Peptide::PREFIX_MODIFIERS.include?(token)
+            if pending_prefix
+              raise AsciiChem::ParseError,
+                    "peptide residue modifier #{pending_prefix.inspect} " \
+                    "has no residue before #{token.inspect}"
+            end
+
+            token
+          elsif Model::Peptide::SUFFIX_MODIFIERS.include?(token)
+            attach_suffix(residues, token)
+            pending_prefix
+          else
+            raise AsciiChem::ParseError,
+                  "unknown peptide residue #{token.inspect} " \
+                  "(expected a three-letter IUPAC code such as Ala, Gly, Ser, " \
+                  "or a modifier #{(Model::Peptide::PREFIX_MODIFIERS + Model::Peptide::SUFFIX_MODIFIERS).join(', ')})"
+          end
+        end
+
+        def attach_suffix(residues, token)
+          previous = residues.last
+          if previous.nil?
+            raise AsciiChem::ParseError,
+                  "peptide suffix modifier #{token.inspect} has no preceding residue"
+          end
+          if previous.modification
+            raise AsciiChem::ParseError,
+                  "peptide residue #{previous.code} already carries modification " \
+                  "#{previous.modification.inspect}; cannot also attach suffix #{token.inspect}"
+          end
+
+          previous.modification = token
+        end
+      end
+
+      # Builds a NucleicAcid from grammar captures (grammar v0.14.0).
+      # Parameters: direction (5->3 default, or 3->5), N and C terminal
+      # caps. The body is a `-`-separated base sequence; `C(m6A)` carries
+      # a modified-nucleoside modifier. The alphabet kind (DNA or RNA)
+      # comes from the name when it declares one, else from the bases.
+      class NucleicBuilder
+        include BuilderHelpers
+
+        ALLOWED_PARAMS = %w[direction N C].freeze
+        TOKEN_PATTERN = /\A([ACGTU])(?:\(([^()]+)\))?\z/
+
+        def initialize(name_str, params_str, body_str)
+          @name = strip_value(name_str)
+          @params_str = strip_value(params_str)
+          @body_str = strip_value(body_str)
+        end
+
+        def build
+          params = parse_named_params(@params_str, kind: "nucleic", allowed: ALLOWED_PARAMS)
+          direction = params["direction"] || Model::NucleicAcid::DEFAULT_DIRECTION
+          unless Model::NucleicAcid::DIRECTIONS.include?(direction)
+            raise AsciiChem::ParseError,
+                  "nucleic direction #{direction.inspect} is not supported " \
+                  "(allowed: #{Model::NucleicAcid::DIRECTIONS.join(', ')})"
+          end
+
+          bases = parse_bases(@body_str)
+          kind = Model::NucleicAcid.infer_kind(@name, bases.map(&:code))
+          validate_bases!(bases, kind)
+          Model::NucleicAcid.new(
+            name: @name,
+            kind: kind,
+            direction: direction,
+            n_cap: params["N"],
+            c_cap: params["C"],
+            bases: bases
+          )
+        end
+
+        private
+
+        def parse_bases(str)
+          if str.nil?
+            raise AsciiChem::ParseError,
+                  "nucleic body is required: give a base sequence"
+          end
+
+          bases = str.split("-", -1).each_with_index.map do |raw, index|
+            parse_base(raw.strip, index)
+          end
+          raise AsciiChem::ParseError, "nucleic acid sequence is empty" if bases.empty?
+
+          bases
+        end
+
+        def parse_base(token, index)
+          if token.empty?
+            raise AsciiChem::ParseError,
+                  "nucleic acid sequence has an empty base token (position #{index + 1})"
+          end
+
+          match = TOKEN_PATTERN.match(token)
+          unless match
+            raise AsciiChem::ParseError,
+                  "invalid nucleic acid base token #{token.inspect} " \
+                  "(expected A, C, G, T or U, optionally with a modification such as C(m6A))"
+          end
+
+          modification = match[2]&.strip
+          modification = nil if modification&.empty?
+          Model::NucleicBase.new(code: match[1], modification: modification)
+        end
+
+        def validate_bases!(bases, kind)
+          bases.each do |base|
+            next if Model::NucleicAcid.base_allowed?(kind, base.code)
+
+            allowed = Model::NucleicAcid::BASES[kind].join(", ")
+            label = @name ? "nucleic[#{@name}]" : "nucleic"
+            if base.code == Model::NucleicAcid::OTHER_BASE[kind]
+              raise AsciiChem::ParseError,
+                    "#{label} does not accept base #{base.code} " \
+                    "(mixed alphabets: #{kind} accepts #{allowed})"
+            end
+            raise AsciiChem::ParseError,
+                  "#{label} has invalid base #{base.code.inspect} (allowed: #{allowed})"
+          end
+        end
+      end
+
       # Strips the surrounding `"..."` quotes from a quoted text match.
       # Used by both `text_run` and `group_text_run` rules so the
       # model never carries the delimiters — the formatter re-adds them

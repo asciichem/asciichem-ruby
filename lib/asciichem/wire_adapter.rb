@@ -12,20 +12,22 @@ module AsciiChem
   #
   # Emission (to_wire/to_model_json) covers every wire type.
   # Ingestion (from_wire/from_model_json) covers the lossless core
-  # set plus mechanism and crystal: formula, atom, molecule, group,
-  # bond, identifier, name, reaction (+conditions), reaction-cascade,
-  # electron-configuration, embedded-math, text, mechanism (steps as
-  # canonical reaction text, flows, spectators; cascade steps have no
-  # wire form), crystal (cell params cast numbers ⇄ authored strings;
-  # the atoms' fractional coordinates are model-only render data and
-  # a spec'd wire loss). Spectrum, zmatrix and calculation remain
-  # emission-only until their round-trip acceptance lands in the
-  # corpus.
+  # set plus mechanism, crystal, and the polymer/biologics nodes:
+  # formula, atom, molecule, group, bond, identifier, name, reaction
+  # (+conditions), reaction-cascade, electron-configuration,
+  # embedded-math, text, mechanism (steps as canonical reaction text,
+  # flows, spectators; cascade steps have no wire form), crystal (cell
+  # params cast numbers ⇄ authored strings; the atoms' fractional
+  # coordinates are model-only render data and a spec'd wire loss),
+  # polymer, peptide, nucleic-acid. Spectrum, zmatrix and calculation
+  # remain emission-only until their round-trip acceptance lands in
+  # the corpus.
   module WireAdapter
     CORE_INGEST_TYPES = %w[
       formula atom molecule group bond identifier name reaction
       reaction-cascade electron-configuration embedded-math text
       mechanism crystal adduct electron cell
+      polymer peptide nucleic-acid
     ].freeze
 
     class << self
@@ -61,6 +63,10 @@ module AsciiChem
         when AsciiChem::Model::Crystal then crystal_to_wire(node)
         when AsciiChem::Model::ZMatrix then zmatrix_to_wire(node)
         when AsciiChem::Model::Calculation then calculation_to_wire(node)
+        when AsciiChem::Model::Polymer then polymer_to_wire(node)
+        when AsciiChem::Model::PolymerBlock then polymer_block_to_wire(node)
+        when AsciiChem::Model::Peptide then peptide_to_wire(node)
+        when AsciiChem::Model::NucleicAcid then nucleic_acid_to_wire(node)
         else raise ArgumentError, "no wire form for #{node.class}"
         end
       end
@@ -86,7 +92,7 @@ module AsciiChem
           raise KeyError, "unknown wire node type #{type.inspect}"
         end
 
-        wire = klass.from_json(Yeptris::JSON.dump(hash))
+        wire = klass.from_json(Yeptris::JSON.dump(polymer_shallow_hash(type, hash)))
         case type
         when 'formula', 'molecule', 'group'
           wire.nodes = hash.fetch('nodes', []).map { |child| wire_tree_from_hash(child) }
@@ -107,8 +113,28 @@ module AsciiChem
             step
           end
           wire.spectators = hash.fetch('spectators', []).map { |child| wire_tree_from_hash(child) }
+        when 'polymer'
+          wire.blocks = hash.fetch('blocks', []).map { |block_hash| polymer_block_from_hash(block_hash) }
         end
         wire
+      end
+
+      # Polymer blocks carry polymorphic repeat-unit node lists that
+      # lutaml deserialises flat; strip them from the outer JSON so the
+      # block objects parse cleanly, then re-inject routed nodes below.
+      def polymer_shallow_hash(type, hash)
+        return hash unless type == 'polymer'
+
+        blocks = hash.fetch('blocks', []).map { |block| block.except('nodes') }
+        hash.merge('blocks' => blocks)
+      end
+
+      def polymer_block_from_hash(block_hash)
+        block = AsciiChem::Wire::PolymerBlock.from_json(
+          Yeptris::JSON.dump(block_hash.except('nodes'))
+        )
+        block.nodes = block_hash.fetch('nodes', []).map { |child| wire_tree_from_hash(child) }
+        block
       end
 
       private
@@ -403,6 +429,66 @@ module AsciiChem
         )
       end
 
+      def polymer_to_wire(node)
+        AsciiChem::Wire::Polymer.new(
+          type: 'polymer',
+          name: node.name,
+          params: polymer_params_to_wire(node.params),
+          blocks: Array(node.blocks).map { |block| polymer_block_to_wire(block) }
+        )
+      end
+
+      # Only authored keys ride the wire; an empty params hash is
+      # omitted (nil) per the schema's optional `params`.
+      def polymer_params_to_wire(params)
+        return nil if params.nil? || params.empty?
+
+        params.to_h { |key, value| [key.to_s, value.to_s] }
+      end
+
+      def polymer_block_to_wire(block)
+        AsciiChem::Wire::PolymerBlock.new(
+          name: block.name,
+          count: block.count,
+          nodes: Array(block.nodes).map { |child| to_wire(child) }
+        )
+      end
+
+      def peptide_to_wire(node)
+        AsciiChem::Wire::Peptide.new(
+          type: 'peptide',
+          name: node.name,
+          direction: node.direction,
+          n_cap: node.n_cap,
+          c_cap: node.c_cap,
+          residues: Array(node.residues).map { |residue| peptide_residue_to_wire(residue) }
+        )
+      end
+
+      def peptide_residue_to_wire(residue)
+        AsciiChem::Wire::PeptideResidue.new(
+          code: residue.code, modification: residue.modification
+        )
+      end
+
+      def nucleic_acid_to_wire(node)
+        AsciiChem::Wire::NucleicAcid.new(
+          type: 'nucleic-acid',
+          name: node.name,
+          kind: node.kind,
+          direction: node.direction,
+          n_cap: node.n_cap,
+          c_cap: node.c_cap,
+          bases: Array(node.bases).map { |base| nucleic_base_to_wire(base) }
+        )
+      end
+
+      def nucleic_base_to_wire(base)
+        AsciiChem::Wire::NucleicBase.new(
+          code: base.code, modification: base.modification
+        )
+      end
+
       # -- ingestion (core set) ----------------------------------------
 
       def formula_from_wire(wire)
@@ -569,6 +655,59 @@ module AsciiChem
 
       def text_from_wire(wire)
         AsciiChem::Model::Text.new(content: wire.content)
+      end
+
+      def polymer_from_wire(wire)
+        AsciiChem::Model::Polymer.new(
+          name: wire.name,
+          params: polymer_params_from_wire(wire.params),
+          blocks: Array(wire.blocks).map { |block| polymer_block_from_wire(block) }
+        )
+      end
+
+      def polymer_params_from_wire(params)
+        return {} if params.nil?
+
+        params.to_h { |key, value| [key.to_s, value.to_s] }
+      end
+
+      def polymer_block_from_wire(block)
+        AsciiChem::Model::PolymerBlock.new(
+          name: block.name,
+          count: block.count,
+          nodes: Array(block.nodes).map { |child| from_wire(child) }
+        )
+      end
+
+      def peptide_from_wire(wire)
+        residues = Array(wire.residues).map do |residue|
+          AsciiChem::Model::PeptideResidue.new(
+            code: residue.code, modification: residue.modification
+          )
+        end
+        AsciiChem::Model::Peptide.new(
+          name: wire.name,
+          direction: wire.direction || AsciiChem::Model::Peptide::DEFAULT_DIRECTION,
+          n_cap: wire.n_cap,
+          c_cap: wire.c_cap,
+          residues: residues
+        )
+      end
+
+      def nucleic_acid_from_wire(wire)
+        bases = Array(wire.bases).map do |base|
+          AsciiChem::Model::NucleicBase.new(
+            code: base.code, modification: base.modification
+          )
+        end
+        AsciiChem::Model::NucleicAcid.new(
+          name: wire.name,
+          kind: wire.kind || "DNA",
+          direction: wire.direction || AsciiChem::Model::NucleicAcid::DEFAULT_DIRECTION,
+          n_cap: wire.n_cap,
+          c_cap: wire.c_cap,
+          bases: bases
+        )
       end
     end
   end

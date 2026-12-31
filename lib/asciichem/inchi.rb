@@ -23,13 +23,40 @@ module AsciiChem
                     'AsciiChem::Inchi.engine = AsciiChem::Inchi::BinaryEngine.new ' \
                     '(or pass bin: "path/to/inchi-1")'
 
+    # Node kinds with no InChI form (asciichem-ruby#353): a polymer
+    # (unspecified degree of polymerization, block copolymers) has no
+    # InChI layer; peptides and nucleic acids derive identity from the
+    # sequence digest, not a forged InChI. Rejection is by explicit
+    # error, never a silent nil or a fabricated string.
+    NOT_INCHI_ABLE = Global.freeze({
+      "AsciiChem::Model::Polymer" => "polymer",
+      "AsciiChem::Model::Peptide" => "peptide",
+      "AsciiChem::Model::NucleicAcid" => "nucleic-acid"
+    })
+
     class << self
       attr_accessor :engine
+
+      # The documented kind name when the node has no InChI form
+      # ("polymer", "peptide", "nucleic-acid"), else nil.
+      def not_inchi_able_kind(node)
+        NOT_INCHI_ABLE[node.class.name]
+      end
+
+      # Raises the `not InChI-able: <kind>` error for nodes that have
+      # no InChI form; a no-op for InChI-able nodes.
+      def reject_not_inchi_able!(node)
+        kind = not_inchi_able_kind(node)
+        raise AsciiChem::Error, "not InChI-able: #{kind}" if kind
+
+        nil
+      end
 
       # Derives the identity of one molecule. Falls back to the
       # configured engine when none is passed; raises
       # EngineMissingError when neither exists.
       def identity_for(molecule, engine: nil)
+        reject_not_inchi_able!(molecule)
         selected = engine || self.engine
         raise EngineMissingError, "no InChI engine configured — #{INSTALL_GUIDE}" if selected.nil?
 

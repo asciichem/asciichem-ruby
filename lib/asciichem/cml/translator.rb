@@ -44,7 +44,10 @@ module AsciiChem
           AsciiChem::Model::Spectrum,
           AsciiChem::Model::ZMatrix,
           AsciiChem::Model::Calculation,
-          AsciiChem::Model::Mechanism
+          AsciiChem::Model::Mechanism,
+          AsciiChem::Model::Polymer,
+          AsciiChem::Model::Peptide,
+          AsciiChem::Model::NucleicAcid
         ].freeze
 
         def to_asciichem(xml)

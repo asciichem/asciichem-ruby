@@ -183,5 +183,86 @@ module AsciiChem
         map "properties", to: :properties
       end
     end
+
+    class PolymerBlock < Lutaml::Model::Serializable
+      attribute :name, :string
+      attribute :count, :string
+      attribute :nodes, Base, collection: true
+      json do
+        map "name", to: :name
+        map "count", to: :count
+        map "nodes", to: :nodes
+      end
+    end
+
+    class Polymer < Base
+      wire_type "polymer"
+
+      attribute :name, :string
+      attribute :params, Lutaml::Model::Type::Hash
+      attribute :blocks, PolymerBlock, collection: true
+      json do
+        map "type", to: :type
+        map "name", to: :name
+        map "params", to: :params
+        map "blocks", to: :blocks
+      end
+    end
+
+    class PeptideResidue < Lutaml::Model::Serializable
+      attribute :code, :string
+      attribute :modification, :string
+      json do
+        map "code", to: :code
+        map "modification", to: :modification
+      end
+    end
+
+    class Peptide < Base
+      wire_type "peptide"
+
+      attribute :name, :string
+      attribute :direction, :string
+      attribute :n_cap, :string
+      attribute :c_cap, :string
+      attribute :residues, PeptideResidue, collection: true
+      json do
+        map "type", to: :type
+        map "name", to: :name
+        map "direction", to: :direction
+        map "N", to: :n_cap
+        map "C", to: :c_cap
+        map "residues", to: :residues
+      end
+    end
+
+    class NucleicBase < Lutaml::Model::Serializable
+      attribute :code, :string
+      attribute :modification, :string
+      json do
+        map "code", to: :code
+        map "modification", to: :modification
+      end
+    end
+
+    class NucleicAcid < Base
+      wire_type "nucleic-acid"
+
+      attribute :name, :string
+      attribute :kind, :string
+      attribute :direction, :string
+      attribute :n_cap, :string
+      attribute :c_cap, :string
+      attribute :bases, NucleicBase, collection: true
+      json do
+        map "type", to: :type
+        map "name", to: :name
+        map "kind", to: :kind
+        map "direction", to: :direction
+        map "N", to: :n_cap
+        map "C", to: :c_cap
+        map "bases", to: :bases
+      end
+    end
   end
 end

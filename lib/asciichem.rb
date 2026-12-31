@@ -25,6 +25,7 @@ module AsciiChem
   autoload :Formatter, "asciichem/formatter"
   autoload :Global, "asciichem/global"
   autoload :Greek, "asciichem/greek"
+  autoload :Helm, "asciichem/helm"
   autoload :Identifiers, "asciichem/identifiers"
   autoload :Inchi, "asciichem/inchi"
   autoload :Jcamp, "asciichem/jcamp"
@@ -131,6 +132,12 @@ module AsciiChem
   # Ingests mhchem (LaTeX \ce{...} / \pu{...}) into the semantic model.
   def self.parse_mhchem(source)
     Mhchem.parse(source)
+  end
+
+  # Ingests a HELM string (the supported peptide/nucleic-acid subset)
+  # into the semantic model: one Model::Peptide or Model::NucleicAcid.
+  def self.parse_helm(source)
+    Helm.parse(source)
   end
 
   # Prepares worker Ractors; call once on the main Ractor before

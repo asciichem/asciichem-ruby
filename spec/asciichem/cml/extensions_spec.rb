@@ -183,7 +183,10 @@ RSpec.describe AsciiChem::Cml::Extensions do
         AsciiChem::Model::Spectrum,
         AsciiChem::Model::Calculation,
         AsciiChem::Model::ZMatrix,
-        AsciiChem::Model::Mechanism
+        AsciiChem::Model::Mechanism,
+        AsciiChem::Model::Polymer,
+        AsciiChem::Model::Peptide,
+        AsciiChem::Model::NucleicAcid
       )
     end
 

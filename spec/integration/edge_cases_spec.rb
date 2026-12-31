@@ -164,6 +164,7 @@ RSpec.describe "AsciiChem edge cases" do
     it "registers all built-in checks" do
       expect(AsciiChem::Linter::Registry.names).to contain_exactly(
         :balance,
+        :biologic_sequence,
         :bracket_balance,
         :charge_balance,
         :crystal_sanity,
@@ -173,6 +174,7 @@ RSpec.describe "AsciiChem edge cases" do
         :identity_cross_check,
         :isotope_sanity,
         :mechanism_flow,
+        :polymer_count,
         :spectrum_peaks,
         :unclosed_ring,
         :valence,
