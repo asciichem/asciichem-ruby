@@ -279,6 +279,7 @@ module AsciiChem
       when 'molfile' then molfile_formula(source)
       when 'cif' then AsciiChem::Cif.parse(source)
       when 'jcamp', 'jdx' then AsciiChem::Jcamp.parse(source)
+      when 'mhchem' then AsciiChem::Mhchem.parse(source)
       else
         raise AsciiChem::ParseError, "unknown --from grammar: #{from}"
       end
