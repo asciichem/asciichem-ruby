@@ -2,6 +2,7 @@
 
 # relaton 3.1 is the consolidated gem: its Relaton::Bib namespace
 # carries the typed lutaml-model bibliography models.
+require 'yeptris/json'
 require 'relaton/bib'
 
 module AsciiChem
@@ -39,6 +40,39 @@ module AsciiChem
           cas = substance.identifier_value('cas')
           "CAS RN #{cas}" if cas
         end
+      ),
+      'wikidata' => Profile.new(
+        publisher: 'Wikidata, Wikimedia Foundation',
+        link_for: lambda do |substance|
+          qid = substance.identifier_value('wikidata-qid')
+          "https://www.wikidata.org/wiki/#{qid}" if qid
+        end,
+        identifier_for: lambda do |substance|
+          qid = substance.identifier_value('wikidata-qid')
+          "Wikidata #{qid}" if qid
+        end
+      ),
+      'chebi' => Profile.new(
+        publisher: 'ChEBI, European Bioinformatics Institute (EMBL-EBI)',
+        link_for: lambda do |substance|
+          id = substance.identifier_value('chebi')
+          "https://www.ebi.ac.uk/chebi/searchId.do?chebiId=#{id}" if id
+        end,
+        identifier_for: lambda do |substance|
+          id = substance.identifier_value('chebi')
+          "ChEBI #{id}" if id
+        end
+      ),
+      'chembl' => Profile.new(
+        publisher: 'ChEMBL, European Bioinformatics Institute (EMBL-EBI)',
+        link_for: lambda do |substance|
+          id = substance.identifier_value('chembl')
+          "https://www.ebi.ac.uk/chembl/compound_report_card/#{id}/" if id
+        end,
+        identifier_for: lambda do |substance|
+          id = substance.identifier_value('chembl')
+          "ChEMBL #{id}" if id
+        end
       )
     })
 
@@ -51,6 +85,18 @@ module AsciiChem
       end
     ))
     private_constant :DEFAULT_PROFILE
+
+    # The citation format writers (#349): Relaton XML (default), BibTeX,
+    # CSL-JSON, and RIS.
+    FORMATS = Global.freeze(%w[relaton bibtex csl ris])
+
+    # LaTeX special-character escapes for BibTeX field values.
+    BIBTEX_ESCAPES = Global.freeze({
+      '\\' => '\textbackslash{}', '{' => '\{', '}' => '\}',
+      '&' => '\&', '%' => '\%', '$' => '\$', '#' => '\#',
+      '_' => '\_', '~' => '\textasciitilde{}', '^' => '\textasciicircum{}'
+    })
+    private_constant :BIBTEX_ESCAPES
 
     class << self
       # Builds a Relaton dataset-type bibitem for the substance as
@@ -67,6 +113,66 @@ module AsciiChem
       # Convenience: bibitem XML (what a document pipeline embeds).
       def to_xml(substance)
         RelatonApi.to_xml(bibitem(substance))
+      end
+
+      # The citation format writers (#349): Relaton XML (default), BibTeX,
+      # CSL-JSON, and RIS. One citation per (substance, source).
+      def write(substance, format = 'relaton')
+        case format.to_s
+        when 'relaton' then to_xml(substance)
+        when 'bibtex' then to_bibtex(substance)
+        when 'csl', 'csl-json', 'csl_json' then to_csl_json(substance)
+        when 'ris' then to_ris(substance)
+        else
+          raise Error, "unknown citation format #{format.inspect} (formats: #{FORMATS.join(', ')})"
+        end
+      end
+
+      # BibTeX @misc entry: deterministic key (InChIKey else
+      # source:convention:value), title, year, howpublished = \url{link}
+      # when the source has a link, and a note carrying the identifier,
+      # source, retrieval date, and provenance attribution.
+      def to_bibtex(substance)
+        data = citation_data(substance)
+        lines = ["@misc{#{data[:key]},"]
+        lines << "  title = {#{bibtex_escape(data[:title])}},"
+        lines << "  year = {#{data[:year]}},"
+        lines << "  howpublished = {\\url{#{data[:link]}}}," if data[:link]
+        lines << "  note = {#{bibtex_escape(data[:note])}}"
+        lines << '}'
+        lines.join("\n")
+      end
+
+      # CSL-JSON item (one object, compact, fixed key order).
+      def to_csl_json(substance)
+        data = citation_data(substance)
+        item = {
+          'id' => data[:key],
+          'type' => 'dataset',
+          'title' => data[:title],
+          'publisher' => data[:publisher],
+          'URL' => data[:link],
+          'accessed' => { 'date-parts' => [data[:accessed_on].split('-').map(&:to_i)] },
+          'note' => data[:note],
+          'keyword' => data[:keywords].join(', ')
+        }.compact
+        Yeptris::JSON.dump(item)
+      end
+
+      # RIS record: TY DATA with TI/AU/PY/UR/N1/ID/KW fields and the
+      # ER terminator.
+      def to_ris(substance)
+        data = citation_data(substance)
+        lines = ['TY  - DATA',
+                 "TI  - #{data[:title]}",
+                 "AU  - #{data[:publisher]}",
+                 "PY  - #{data[:year]}"]
+        lines << "UR  - #{data[:link]}" if data[:link]
+        lines << "N1  - #{data[:note]}"
+        lines << "ID  - #{data[:key]}"
+        data[:keywords].each { |keyword| lines << "KW  - #{keyword}" }
+        lines << 'ER  - '
+        lines.join("\n")
       end
 
       # The cite syntax (TODO.impl 45): a molecule annotated
@@ -136,7 +242,9 @@ module AsciiChem
       # First identifier the resolver can look up by, in preference
       # order: unambiguous registry keys before names.
       def lookup_key(molecule)
-        identifier = molecule.identifiers.find { |i| %w[cas inchikey pubchem-cid].include?(i.convention) }
+        identifier = molecule.identifiers.find do |i|
+          %w[cas inchikey pubchem-cid chebi chembl wikidata-qid].include?(i.convention)
+        end
         return [identifier.convention, identifier.value] if identifier
 
         name = molecule.names.first
@@ -148,6 +256,56 @@ module AsciiChem
       def title_base(substance)
         substance.preferred_name || substance.identifier_value('cas') ||
           substance.identifier_value('inchikey') || 'Substance'
+      end
+
+      # The citation fields shared by the plain-text formats (BibTeX,
+      # CSL-JSON, RIS): the Relaton fields plus the deterministic entry
+      # key, year, and note text.
+      def citation_data(substance)
+        provenance = substance.provenance
+        raise Error, 'substance has no provenance - resolve it first (AsciiChem::Resolver)' unless provenance&.source
+
+        profile = PROFILES.fetch(provenance.source, DEFAULT_PROFILE)
+        data = fields(substance, profile, provenance)
+        {
+          key: entry_key(substance, provenance),
+          title: data[:title],
+          publisher: data[:publisher],
+          year: data[:accessed_on][0, 4],
+          accessed_on: data[:accessed_on],
+          link: data[:link],
+          keywords: data[:keywords],
+          note: note_text(data, provenance)
+        }
+      end
+
+      # Deterministic entry key: the InChIKey when present, otherwise
+      # source:convention:value of the first identifier, sanitized to
+      # BibTeX-key-safe characters.
+      def entry_key(substance, provenance)
+        key = substance.identifier_value('inchikey')
+        return key if key && !key.empty?
+
+        first = substance.identifiers.first
+        raw = if first
+                "#{provenance.source}:#{first.convention}:#{first.value}"
+              else
+                provenance.source.to_s
+              end
+        raw.gsub(/[^A-Za-z0-9:._-]/, '_')
+      end
+
+      # The note: identifier, source, retrieval date, and the provenance
+      # sentence (version + attribution) when it has content.
+      def note_text(data, provenance)
+        parts = [data[:docid][:id], "source: #{provenance.source}",
+                 "retrieved: #{data[:accessed_on]}"]
+        parts << provenance.note_text if provenance.note_text
+        parts.compact.reject(&:empty?).join('; ')
+      end
+
+      def bibtex_escape(text)
+        text.to_s.gsub(/[\\{}&%$#_~^]/) { |char| BIBTEX_ESCAPES.fetch(char) }
       end
 
       def accessed_on(provenance)

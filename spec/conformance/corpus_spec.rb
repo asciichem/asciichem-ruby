@@ -780,6 +780,9 @@ RSpec.describe 'asciichem-tests conformance corpus' do
           .to raise_error(AsciiChem::Error, /no provenance/)
       else
         expect(AsciiChem::Citation.to_xml(substance)).to eq(fixture.fetch('bibitem'))
+        expect(AsciiChem::Citation.to_bibtex(substance)).to eq(fixture.fetch('bibtex')) if fixture.key?('bibtex')
+        expect(AsciiChem::Citation.to_csl_json(substance)).to eq(fixture.fetch('csl')) if fixture.key?('csl')
+        expect(AsciiChem::Citation.to_ris(substance)).to eq(fixture.fetch('ris')) if fixture.key?('ris')
       end
     end
   end

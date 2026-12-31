@@ -128,11 +128,15 @@ substance.preferred_name        # => "Aspirin"
 substance.structure.to_smiles   # from the source record
 substance.identifiers.first.provenance.source   # "common_chemistry"
 
-# all shipped sources (PubChem, OPSIN, CAS Common Chemistry) resolve
-# by default; attribution rides every record. Limit the set when a
-# use must stay NC-free:
+# all shipped sources (PubChem, OPSIN, CAS Common Chemistry, Wikidata,
+# ChEBI, ChEMBL) resolve by default; attribution and licence ride every
+# record (Wikidata CC0, ChEBI CC BY 4.0, ChEMBL CC BY-SA 3.0,
+# Common Chemistry CC BY-NC 4.0). Limit the set when a use must stay
+# NC/SA-free:
 AsciiChem::Resolver.resolve(value: "50-78-2", convention: "cas",
                             sources: [:pubchem, :opsin])
+# keyed lookups: wikidata (name/cas/inchi/inchikey/smiles), chebi
+# (name/cas/inchi/inchikey/smiles), chembl (name/inchi/inchikey/smiles)
 ----
 
 CAS key-gated the Common Chemistry API: live lookups there need a
@@ -153,6 +157,12 @@ AsciiChem::Citation.for_molecule(molecule)
 # => [["pubchem", #<Relaton bibitem>]] - one dataset-type bibitem per
 # (substance, source), anchored by InChIKey, with a provenance note
 # (retrieved from, version, attribution).
+
+# format writers (#349): Relaton XML (default), BibTeX, CSL-JSON, RIS
+AsciiChem::Citation.to_bibtex(substance)    # @misc{InChIKey, ..., note={...}}
+AsciiChem::Citation.to_csl_json(substance)  # CSL-JSON dataset item
+AsciiChem::Citation.to_ris(substance)       # TY  - DATA ... ER  -
+AsciiChem::Citation.write(substance, "bibtex")
 ----
 
 == Command line
@@ -165,7 +175,8 @@ asciichem convert -f records.sdf --from sdf -t smiles
 asciichem identity -i aspirin.smiles --from smiles
 asciichem resolve --cas 50-78-2 --source common_chemistry
 asciichem validate -i 'H_2O @cas("50-78-2")'
-asciichem cite --cas 50-78-2 -t model-json
+asciichem cite --cas 50-78-2 --format bibtex   # also: relaton|csl|ris
+asciichem resolve --cas 50-78-2 --source chebi
 asciichem lint -i "2H_2 + O_2 -> 2H_2O"
 asciichem roundtrip -i "C_6H_12O_6"
 asciichem parse-cml -i formula.xml

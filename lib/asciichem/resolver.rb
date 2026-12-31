@@ -22,11 +22,21 @@ module AsciiChem
     autoload :PubChem, "asciichem/resolver/pubchem"
     autoload :Opsin, "asciichem/resolver/opsin"
     autoload :CommonChemistry, "asciichem/resolver/common_chemistry"
+    autoload :Wikidata, "asciichem/resolver/wikidata"
+    autoload :Chebi, "asciichem/resolver/chebi"
+    autoload :Chembl, "asciichem/resolver/chembl"
     autoload :Substance, "asciichem/resolver/substance"
 
     # Raised when sources disagree on substance identity (cross-check
     # mode). The message lists the disagreement — never hidden.
     class Conflict < AsciiChem::Error; end
+
+    # The shipped sources' precedence: PubChem first (the default
+    # source), then OPSIN and the additional registries. Registration
+    # order is not load-order deterministic once lazy autoloads fire,
+    # so shipped resolution order is pinned here; other registered
+    # sources follow in registration order.
+    SOURCE_ORDER = Global.freeze(%w[pubchem opsin common_chemistry wikidata chebi chembl])
 
     # The adapter registry is global read-only content: published
     # through Global (copy-on-write, shareable) so every Ractor reads
@@ -34,6 +44,12 @@ module AsciiChem
     class << self
       def adapters
         Global[:resolver_adapters] || {}
+      end
+
+      def ordered_sources
+        registered = adapters
+        shipped = SOURCE_ORDER.filter_map { |name| [name, registered[name]] if registered.key?(name) }
+        shipped + registered.except(*SOURCE_ORDER).to_a
       end
 
       def register(name, adapter)
@@ -52,13 +68,14 @@ module AsciiChem
 
       # Resolves against every registered source (or the selected
       # subset), returning one Substance per source that answers (nil
-      # entries dropped). Sources answer in registration order. A
-      # source-level failure (HTTP error, rejected request) skips that
-      # source — one dead or key-gated endpoint must not poison the
-      # others; callers see what answered. `now` pins the retrieval
-      # clock for recorded-fixture runs (the adapters' seam).
+      # entries dropped). Sources answer in SOURCE_ORDER (shipped)
+      # then registration order. A source-level failure (HTTP error,
+      # rejected request) skips that source — one dead or key-gated
+      # endpoint must not poison the others; callers see what
+      # answered. `now` pins the retrieval clock for recorded-fixture
+      # runs (the adapters' seam).
       def resolve_all(value:, convention:, sources: nil, fetch: nil, cache: nil, refresh: false, now: nil)
-        selected = sources ? Array(sources).map { |s| self[s] } : adapters.values
+        selected = sources ? Array(sources).map { |s| self[s] } : ordered_sources.map(&:last)
         selected.filter_map do |adapter_class|
           adapter = adapter_class.new
           next unless adapter.supports?(convention)
@@ -71,9 +88,25 @@ module AsciiChem
         end
       end
 
-      # First answering source wins.
-      def resolve(**args)
-        resolve_all(**args).first
+      # First answering source wins, in registration order: stops at the
+      # first hit so a single-source lookup does not query every other
+      # registered source. A source-level failure still falls through to
+      # the next source.
+      def resolve(value:, convention:, sources: nil, fetch: nil, cache: nil, refresh: false, now: nil)
+        selected = sources ? Array(sources).map { |s| self[s] } : ordered_sources.map(&:last)
+        selected.each do |adapter_class|
+          adapter = adapter_class.new
+          next unless adapter.supports?(convention)
+
+          begin
+            substance = adapter.resolve(value: value, convention: convention,
+                                        fetch: fetch, cache: cache, refresh: refresh, now: now)
+            return substance if substance
+          rescue AsciiChem::Error
+            next
+          end
+        end
+        nil
       end
 
       # Cross-check mode: all sources must agree on the primary key

@@ -75,9 +75,10 @@ RSpec.describe AsciiChem::Resolver do
     end
     described_class.register(:spec_failing, failing_class)
     begin
-      substance = described_class.resolve(value: "aspirin", convention: "name",
-                                          fetch: fetch, cache: cache)
-      expect(substance.provenance.source).to eq("pubchem")
+      substances = described_class.resolve_all(value: "aspirin", convention: "name",
+                                               fetch: fetch, cache: cache,
+                                               sources: %i[spec_failing pubchem])
+      expect(substances.map { |s| s.provenance.source }).to eq(["pubchem"])
     ensure
       described_class.unregister(:spec_failing)
     end
