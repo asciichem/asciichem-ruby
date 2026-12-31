@@ -173,11 +173,20 @@ https://github.com/asciichem/asciichem-rs/issues/144[asciichem-rs#144]):
 | limit | value | constant
 | input size | 1 MiB | `AsciiChem::Limits::MAX_INPUT_BYTES`
 | bracket nesting depth | 32 | `AsciiChem::Limits::MAX_NESTING_DEPTH`
+| resolver response size | 1 MiB | `AsciiChem::Limits::MAX_RESPONSE_BYTES`
+| resolver redirects | 3 | `AsciiChem::Limits::MAX_REDIRECTS`
 |===
 
 A violation raises `AsciiChem::LimitError` (a `ParseError` subclass) with the
 message `input limit exceeded: ...`. The nesting scan skips quoted text and
 backtick math; SMILES and molfile inputs are size-capped only.
+
+The resolver transport (`AsciiChem::Resolver::NetFetch`) is HTTPS-only, caps
+redirect hops at `MAX_REDIRECTS`, uses 5 s connect / 10 s read timeouts, and
+refuses any response body over `MAX_RESPONSE_BYTES` — the declared
+`Content-Length` is checked first, then the streamed body is capped. The
+on-disk resolution cache applies the same ceiling: an oversized entry reads
+as a miss and an oversized substance is not written.
 
 == Mutation testing
 
