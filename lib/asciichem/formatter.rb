@@ -16,6 +16,7 @@ module AsciiChem
   module Formatter
     autoload :Base, "asciichem/formatter/base"
     autoload :Html, "asciichem/formatter/html"
+    autoload :Jats, "asciichem/formatter/jats"
     autoload :Latex, "asciichem/formatter/latex"
     autoload :Mathml, "asciichem/formatter/mathml"
     autoload :Omml, "asciichem/formatter/omml"
