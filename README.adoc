@@ -55,7 +55,7 @@ Embedded math (`K_c = 1` between backticks) additionally renders to OMML
 model — non-math nodes raise `FormatError`; multiple embedded-math nodes
 emit one `<m:oMathPara>` document per node.
 
-=== Structures: SMILES and molfile in, AsciiChem out
+=== Structures: SMILES, SDF, XYZ, and molfile in, AsciiChem out
 
 [source,ruby]
 ----
@@ -65,7 +65,31 @@ formula.to_smiles           # canonical aromatic SMILES
 formula.to_text             # AsciiChem text
 
 formula = AsciiChem.parse_molfile(molfile_text)   # V2000 in and out
+
+# Reaction atom maps: SMILES bracket `:n` ↔ Atom#atom_map ↔ `@map(n)`
+mapped = AsciiChem.parse_smiles("[C:1]O")
+mapped.to_text                      # "C@map(1)-O"
+AsciiChem.parse("C@map(1)").to_model_json   # {"type":"atom",...,"atomMap":"1"}
+
+# Reaction SMILES: reactants>agents>products (agents ride the above condition)
+reaction = AsciiChem.parse_reaction_smiles("[CH3:1][OH:2]>>[CH3:1]O")
+AsciiChem.write_reaction_smiles(reaction)   # "[CH3:1][OH:2]>>[CH3:1]O"
+AsciiChem.parse_reaction_smiles("CCO>O>C=O").to_text  # "C-C-O ->[O] C=O"
+
+# SMARTS: the SMILES-compatible subset parses; query features reject explicitly
+AsciiChem.parse_smarts("CC(=O)O")
+AsciiChem.parse_smarts("*CC")       # raises ParseError (SMARTS query feature '*')
+
+# Multi-record SDF ($$$$-delimited molblocks) and XYZ coordinate records
+records = AsciiChem.parse_sdf(sdf_text)     # => [Formula, ...]
+sdf = AsciiChem.write_sdf(records)          # molblocks each ended by $$$$
+coords = AsciiChem.parse_xyz(xyz_text)      # => [Formula, ...] (x2/y2/z2)
+xyz = AsciiChem.write_xyz(coords)           # canonical XYZ records
 ----
+
+The CLI accepts the same grammars: `--from smiles` auto-detects reaction
+SMILES (`>`), and `--from reaction-smiles|smarts|sdf|xyz` selects them
+explicitly; `-t reaction-smiles|sdf|xyz` emits them.
 
 === Lint
 
@@ -145,7 +169,9 @@ AsciiChem::Citation.write(substance, "bibtex")
 
 [source,sh]
 ----
-asciichem convert -i "H_2O" -t mathml        # also: --from smiles|molfile
+asciichem convert -i "H_2O" -t mathml        # also: --from smiles|reaction-smiles|smarts|molfile|sdf|xyz
+asciichem convert -i "CCO>O>C=O" --from smiles -t reaction-smiles
+asciichem convert -f records.sdf --from sdf -t smiles
 asciichem identity -i aspirin.smiles --from smiles
 asciichem resolve --cas 50-78-2 --source common_chemistry
 asciichem validate -i 'H_2O @cas("50-78-2")'

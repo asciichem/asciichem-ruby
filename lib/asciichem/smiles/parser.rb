@@ -7,9 +7,11 @@ module AsciiChem
     # a parse-tree + transform round trip; it builds the model
     # through the shared Structure::Linearizer.
     #
-    # v1 subset (each deferral raises an actionable ParseError):
-    # chirality `@`/`@@`, E/Z bond directions `/` `\`, wildcard `*`,
-    # reaction atom maps, queries.
+    # Supported: chirality `@`/`@@`, E/Z bond directions `/` `\`,
+    # reaction atom maps (`[C:1]`), rings, branches. Query features
+    # (SMARTS wildcards `*`, `[#6]`, `[NX3]`, `!`, `&`, `|`, `~`,
+    # recursive `$(...)`) reject with an explicit ParseError — never
+    # silently mis-handled as SMILES (#348).
     class Parser
       ORGANIC = %w[Cl Br B C N O P S F I].freeze
       AROMATIC = %w[se as b c n o p s].freeze
@@ -204,6 +206,10 @@ module AsciiChem
 
       def read_atom
         return bracket_atom if peek == '['
+        if peek == '*'
+          raise ParseError,
+                "SMARTS query feature '*' (wildcard atom) is not supported at position #{@pos} in #{@source.inspect}"
+        end
 
         two = @source[@pos, 2].to_s
         if (symbol = ORGANIC.find { |s| two.start_with?(s) })
@@ -230,7 +236,11 @@ module AsciiChem
         # valence rule.
         hydrogens = hcount || 0
         charge = bracket_charge
-        skip_class
+        atom_map = read_atom_map
+        if peek != ']'
+          raise ParseError,
+                "SMARTS query feature #{peek.inspect} in bracket atom is not supported at position #{@pos} in #{@source.inspect}"
+        end
         expect(']')
         Model::Atom.new(
           element: symbol.capitalize,
@@ -238,6 +248,7 @@ module AsciiChem
           charge: charge,
           hydrogens: hydrogens,
           chirality: chirality,
+          atom_map: atom_map,
           aromatic: symbol.match?(/\A[a-z]/) || nil
         )
       end
@@ -258,8 +269,20 @@ module AsciiChem
         if @source[@pos] =~ /[A-Z]/
           sym = @source[@pos]
           sym += @source[@pos + 1] if @source[@pos + 1] =~ /[a-z]/
+          unless AsciiChem::PeriodicTable.known?(sym)
+            raise ParseError,
+                  "SMARTS query feature or unknown element #{sym.inspect} in bracket atom is not supported at position #{@pos} in #{@source.inspect}"
+          end
           @pos += sym.length
           return sym
+        end
+        if @source[@pos] =~ /[#*!&|~;,$]/
+          raise ParseError,
+                "SMARTS query feature #{@source[@pos].inspect} in bracket atom is not supported at position #{@pos} in #{@source.inspect}"
+        end
+        if @source[@pos] =~ /[a-z]/
+          raise ParseError,
+                "SMARTS query feature #{@source[@pos].inspect} in bracket atom is not supported at position #{@pos} in #{@source.inspect}"
         end
         raise ParseError, "expected an element symbol at position #{@pos} in #{@source.inspect}"
       end
@@ -304,11 +327,19 @@ module AsciiChem
         count&.positive? ? "#{count}#{sign}" : sign
       end
 
-      def skip_class
-        return unless peek == ':'
+      # `:n` — the reaction atom-map number (the SMILES atom class),
+      # carried on the model's Atom#atom_map and spelled `@map(n)` in
+      # the canonical AsciiChem text (#348).
+      def read_atom_map
+        return nil unless peek == ':'
 
         @pos += 1
-        digits
+        map = digits
+        unless map
+          raise ParseError,
+                "expected an atom-map number after ':' at position #{@pos} in #{@source.inspect}"
+        end
+        map
       end
 
       # Returns [kind, direction]: `/' and `\' are DIRECTIONAL SINGLE
@@ -319,6 +350,10 @@ module AsciiChem
         kind = { '-' => :single, '=' => :double, '#' => :triple, '$' => :quadruple,
                  ':' => :aromatic }[ch]
         unless kind
+          if ch == '~'
+            raise ParseError,
+                  "SMARTS query feature '~' (any bond) is not supported at position #{@pos} in #{@source.inspect}"
+          end
           if ['/', '\\'].include?(ch)
             @pos += 1
             return [:single, ch == '/' ? :up : :down]
@@ -359,7 +394,7 @@ module AsciiChem
       end
 
       def bond_start?
-        %w[- = # $ : / \\].include?(peek)
+        %w[- = # $ : / \\ ~].include?(peek)
       end
 
       def digit_start?

@@ -44,6 +44,7 @@ module AsciiChem
   autoload :RingBonds, "asciichem/ring_bonds"
   autoload :Rinchi, "asciichem/rinchi"
   autoload :Rxn, "asciichem/rxn"
+  autoload :Sdf, "asciichem/sdf"
   autoload :Smiles, "asciichem/smiles"
   autoload :Structure, "asciichem/structure"
   autoload :TransformRules, "asciichem/transform_rules"
@@ -51,6 +52,7 @@ module AsciiChem
   autoload :Wire, "asciichem/wire"
   autoload :WireAdapter, "asciichem/wire_adapter"
   autoload :XmlBuilder, "asciichem/xml_builder"
+  autoload :Xyz, "asciichem/xyz"
 
   def self.parse(text)
     Parser.new(text).parse
@@ -68,6 +70,45 @@ module AsciiChem
   # bonds and ring closures, renderable by every formatter.
   def self.parse_smiles(smiles)
     Smiles.parse(smiles)
+  end
+
+  # Ingests a reaction SMILES (`reactants>agents>products`) into a
+  # forward Model::Reaction.
+  def self.parse_reaction_smiles(source)
+    Smiles.parse_reaction(source)
+  end
+
+  # Ingests the SMILES-compatible SMARTS subset; SMARTS query
+  # features raise ParseError naming the feature.
+  def self.parse_smarts(source)
+    Smiles.parse_smarts(source)
+  end
+
+  # Ingests a multi-record SDF (`$$$$`-delimited molblocks) into an
+  # array of Model::Formula, one per record.
+  def self.parse_sdf(source)
+    Sdf.parse(source)
+  end
+
+  # Ingests one or more XYZ coordinate records into an array of
+  # Model::Formula; atoms carry x2/y2/z2 coordinates.
+  def self.parse_xyz(source)
+    Xyz.parse(source)
+  end
+
+  # Emits SDF records for a molecule, formula, or array of either.
+  def self.write_sdf(input)
+    Sdf.write(input)
+  end
+
+  # Emits XYZ records for a molecule, formula, or array of either.
+  def self.write_xyz(input, comment: nil)
+    Xyz.write(input, comment: comment)
+  end
+
+  # Emits reaction SMILES for a forward Model::Reaction.
+  def self.write_reaction_smiles(node)
+    Smiles.write_reaction(node)
   end
 
   # Ingests a molfile (CTfile V2000) into a Model::Molecule,

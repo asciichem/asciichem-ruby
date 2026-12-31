@@ -818,7 +818,8 @@ module AsciiChem
             atom_title: hash[:atom_title]&.to_s,
             x_fract: float_or_nil(hash[:x_fract]),
             y_fract: float_or_nil(hash[:y_fract]),
-            z_fract: float_or_nil(hash[:z_fract])
+            z_fract: float_or_nil(hash[:z_fract]),
+            atom_map: hash[:atom_map]&.to_s
           )
         end
   
@@ -854,7 +855,8 @@ module AsciiChem
                        ring_closures: nil, chirality: nil,
                        x2: nil, y2: nil, z2: nil, atom_parity: nil,
                        spin_multiplicity: nil, atom_title: nil,
-                       x_fract: nil, y_fract: nil, z_fract: nil)
+                       x_fract: nil, y_fract: nil, z_fract: nil,
+                       atom_map: nil)
           @element = element
           @isotope = isotope
           @atomic_number = atomic_number
@@ -873,6 +875,7 @@ module AsciiChem
           @x_fract = x_fract
           @y_fract = y_fract
           @z_fract = z_fract
+          @atom_map = atom_map
         end
   
         def build
@@ -898,7 +901,8 @@ module AsciiChem
             atom_title: @atom_title,
             x_fract: @x_fract,
             y_fract: @y_fract,
-            z_fract: @z_fract
+            z_fract: @z_fract,
+            atom_map: @atom_map
           )
         end
   

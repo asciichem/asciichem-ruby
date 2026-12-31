@@ -22,7 +22,8 @@ module AsciiChem
           lone_pairs: 'lonePairs',
           radical_electrons: 'radicalElectrons',
           ring_closures: 'ringClosures',
-          atom_parity: 'atomParity'
+          atom_parity: 'atomParity',
+          atom_map: 'atomMap'
         }.freeze
 
         # Build the extensions map: `{ atom_id => { field: value } }`.

@@ -358,12 +358,12 @@ Metrics/MethodLength:
 # Offense count: 7
 # Configuration parameters: CountComments, CountAsOne.
 Metrics/ModuleLength:
-  Max: 755
+  Max: 759
 
 # Offense count: 8
 # Configuration parameters: CountKeywordArgs, MaxOptionalParameters.
 Metrics/ParameterLists:
-  Max: 23
+  Max: 24
 
 # Offense count: 38
 # Configuration parameters: AllowedMethods, AllowedPatterns.

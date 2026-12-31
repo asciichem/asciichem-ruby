@@ -188,6 +188,47 @@ RSpec.describe AsciiChem::Cli do
       file&.unlink
     end
 
+    it 'detects reaction SMILES from the smiles grammar and writes reaction SMILES' do
+      expect(run('convert', '-i', '[CH3:1]O>>[CH3:1]C=O', '--from', 'smiles', '-t', 'reaction-smiles'))
+        .to eq("[CH3:1]O>>[CH3:1]C=O\n")
+    end
+
+    it 'ingests reaction SMILES explicitly and renders canonical text' do
+      expect(run('convert', '-i', 'CCO>O>C=O', '--from', 'reaction-smiles', '-t', 'text'))
+        .to eq("C-C-O ->[O] C=O\n")
+    end
+
+    it 'accepts the SMILES-compatible SMARTS subset and rejects query features' do
+      expect(run('convert', '-i', 'CC(=O)O', '--from', 'smarts', '-t', 'smiles')).to eq("CC(=O)O\n")
+      expect { described_class.start(['convert', '-i', '*CC', '--from', 'smarts', '-t', 'text']) }
+        .to raise_error(SystemExit)
+    end
+
+    it 'ingests multi-record SDF and emits one line per record' do
+      require 'tempfile'
+      sdf = AsciiChem.write_sdf([AsciiChem.parse_smiles('CCO'), AsciiChem.parse_smiles('c1ccccc1')])
+      out = nil
+      Tempfile.create(['two', '.sdf']) do |file|
+        file.write(sdf)
+        file.close
+        out = run('convert', '-f', file.path, '--from', 'sdf', '-t', 'smiles')
+      end
+      expect(out.lines.map(&:chomp)).to eq(%w[CCO c1ccccc1])
+    end
+
+    it 'ingests XYZ and re-emits canonical XYZ' do
+      xyz = "1\nmethane\nC 1.0 2.0 3.0\n"
+      expect(run('convert', '-i', xyz, '--from', 'xyz', '-t', 'xyz'))
+        .to eq("1\n\nC 1.000000 2.000000 3.000000\n")
+    end
+
+    it 'emits SDF and XYZ from structure grammars' do
+      sdf = run('convert', '-i', 'CCO', '--from', 'smiles', '-t', 'sdf')
+      expect(sdf).to include("M  END\n$$$$\n")
+      xyz = run('convert', '-i', 'CCO', '--from', 'smiles', '-t', 'xyz')
+      expect(xyz.lines.first).to eq("3\n")
+    end
+
     it 'rejects an unknown --from grammar' do
       expect { described_class.start(['convert', '-i', 'CCO', '--from', 'inchi']) }
         .to raise_error(SystemExit)

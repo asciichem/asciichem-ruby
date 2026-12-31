@@ -1,0 +1,5 @@
+# 18 — Reaction atom map (#348): the SMILES bracket-atom map number
+# ([C:1] carries "1"), spelled `@map(1)` in the canonical text.
+type: atom
+element: C
+atomMap: "1"

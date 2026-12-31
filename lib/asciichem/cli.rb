@@ -17,15 +17,16 @@ module AsciiChem
     method_option :file, aliases: '-f', type: :string,
                          desc: 'Read source from a file'
     method_option :from, type: :string, default: 'asciichem',
-                         desc: 'Input grammar: asciichem|smiles|molfile'
+                         desc: 'Input grammar: asciichem|smiles|reaction-smiles|smarts|molfile|sdf|xyz|cif|jcamp|mhchem'
     method_option :format, aliases: '-t', type: :string, default: 'mathml',
                            desc: 'Output format'
     def convert
       raise AsciiChem::ParseError, 'provide -i INPUT or -f FILE' unless options['input'] || options['file']
 
       source = read_source
-      formula = ingest(source, options[:from])
-      puts render(formula, options[:format])
+      records = ingest(source, options[:from])
+      records = [records] unless records.is_a?(Array)
+      records.each { |formula| puts render(formula, options[:format]) }
     rescue AsciiChem::ParseError => e
       warn "Parse error: #{e.message}"
       exit 1
@@ -277,8 +278,13 @@ module AsciiChem
     def ingest(source, from)
       case from.to_s
       when 'asciichem' then AsciiChem.parse(source)
-      when 'smiles' then AsciiChem.parse_smiles(source)
+      when 'smiles'
+        source.include?('>') ? AsciiChem.parse_reaction_smiles(source) : AsciiChem.parse_smiles(source)
+      when 'reaction-smiles', 'reaction_smiles' then AsciiChem.parse_reaction_smiles(source)
+      when 'smarts' then AsciiChem.parse_smarts(source)
       when 'molfile' then molfile_formula(source)
+      when 'sdf' then AsciiChem.parse_sdf(source)
+      when 'xyz' then AsciiChem.parse_xyz(source)
       when 'cif' then AsciiChem::Cif.parse(source)
       when 'jcamp', 'jdx' then AsciiChem::Jcamp.parse(source)
       when 'mhchem' then AsciiChem::Mhchem.parse(source)
@@ -298,8 +304,11 @@ module AsciiChem
       return formula.to_cml if format.to_sym == :cml
       return formula.to_model_json if format.to_sym == :'model-json'
       return formula.to_smiles if format.to_sym == :smiles
+      return AsciiChem::Smiles.write_reaction(formula) if format.to_sym == :'reaction-smiles'
       return AsciiChem::Cif.write(formula) if format.to_sym == :cif
       return formula.nodes.first.to_molfile if format.to_sym == :molfile
+      return AsciiChem::Sdf.write(formula).chomp if format.to_sym == :sdf
+      return AsciiChem::Xyz.write(formula).chomp if format.to_sym == :xyz
 
       AsciiChem::Formatter.render(format.to_sym, formula)
     end
