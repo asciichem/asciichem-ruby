@@ -325,33 +325,40 @@ module AsciiChem
         aromatic = aromatic?(index)
         lowercase = aromatic && LOWERCASE_AROMATIC.include?(atom.element)
         hyd = writing_hydrogens(index)
-        hetero_needs_h = aromatic && lowercase && hyd&.positive? &&
-                         HETERO_IMPLICIT_H.include?(atom.element)
-        needs_bracket =
-          atom.charge || atom.isotope || !atom.hydrogens.nil? || atom.chirality ||
-          hetero_needs_h ||
-          (!ORGANIC.include?(atom.element) && !lowercase) ||
-          (aromatic && !lowercase)
         token =
-          if needs_bracket
-            symbol = lowercase ? atom.element.downcase : atom.element
-            t = +'['
-            t << atom.isotope if atom.isotope
-            t << symbol
-            t << chirality_token(index) if stereo && atom.chirality
-            # A bracket atom without a stated hydrogen count carries
-            # none, so only a positive count writes an H at all.
-            if hyd.to_i.positive?
-              t << 'H'
-              t << hyd.to_s unless hyd == 1
-            end
-            t << charge_suffix(atom.charge) if atom.charge
-            t << ']'
+          if bracket_required?(atom, aromatic, lowercase, hyd)
+            bracket_token(index, atom, stereo: stereo, lowercase: lowercase, hyd: hyd)
           else
             bare_symbol(atom, lowercase)
           end
         @plain_tokens[index] = token unless stereo
         token
+      end
+
+      def bracket_required?(atom, aromatic, lowercase, hyd)
+        hetero_needs_h = aromatic && lowercase && hyd&.positive? &&
+                         HETERO_IMPLICIT_H.include?(atom.element)
+        atom.charge || atom.isotope || !atom.hydrogens.nil? || atom.chirality ||
+          atom.atom_map || hetero_needs_h ||
+          (!ORGANIC.include?(atom.element) && !lowercase) ||
+          (aromatic && !lowercase)
+      end
+
+      def bracket_token(index, atom, stereo:, lowercase:, hyd:)
+        symbol = lowercase ? atom.element.downcase : atom.element
+        t = +'['
+        t << atom.isotope if atom.isotope
+        t << symbol
+        t << chirality_token(index) if stereo && atom.chirality
+        # A bracket atom without a stated hydrogen count carries
+        # none, so only a positive count writes an H at all.
+        if hyd.to_i.positive?
+          t << 'H'
+          t << hyd.to_s unless hyd == 1
+        end
+        t << charge_suffix(atom.charge) if atom.charge
+        t << ":#{atom.atom_map}" if atom.atom_map
+        t << ']'
       end
 
       def bare_symbol(atom, lowercase)

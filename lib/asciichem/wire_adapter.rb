@@ -131,7 +131,8 @@ module AsciiChem
           ring_closures: str_or_nil(atom.ring_closures),
           aromatic: bool_or_nil(atom.aromatic),
           hydrogens: int_or_nil(atom.hydrogens),
-          chirality: str_or_nil(atom.chirality)
+          chirality: str_or_nil(atom.chirality),
+          atom_map: digits_or_nil(atom.atom_map)
         )
       end
 
@@ -413,7 +414,7 @@ module AsciiChem
           lone_pairs: wire.lone_pairs, radical_electrons: wire.radical_electrons,
           ring_closures: wire.ring_closures,
           aromatic: wire.aromatic, hydrogens: wire.hydrogens,
-          chirality: wire.chirality
+          chirality: wire.chirality, atom_map: wire.atom_map
         )
       end
 

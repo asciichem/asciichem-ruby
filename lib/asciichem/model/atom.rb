@@ -38,7 +38,7 @@ module AsciiChem
                     :x2, :y2, :z2, :atom_parity, :chirality,
                     :spin_multiplicity, :atom_title,
                     :x_fract, :y_fract, :z_fract,
-                    :ligand_order
+                    :atom_map, :ligand_order
 
       # Cartesian point (2D if only x2/y2 set, 3D if z2 also set).
       # Returns nil if no cartesian coordinates are present.
@@ -65,7 +65,7 @@ module AsciiChem
                      chirality: nil,
                      spin_multiplicity: nil, atom_title: nil,
                      x_fract: nil, y_fract: nil, z_fract: nil,
-                     ligand_order: nil)
+                     atom_map: nil, ligand_order: nil)
         @element = element
         @isotope = isotope
         @atomic_number = atomic_number
@@ -88,6 +88,9 @@ module AsciiChem
         @x_fract = x_fract
         @y_fract = y_fract
         @z_fract = z_fract
+        # The reaction atom-map number (SMILES bracket `:n`, grammar
+        # `@map(n)`) — an atom-map id, never a structure field.
+        @atom_map = atom_map
         # The atom's heavy ligands in the chirality marks' REFERENCE
         # order - the SMILES semantic order (previous atom, ring
         # digits in order, branches in order, continuation). Set by
@@ -109,7 +112,8 @@ module AsciiChem
           x2: x2, y2: y2, z2: z2, atom_parity: atom_parity,
           chirality: chirality,
           spin_multiplicity: spin_multiplicity, atom_title: atom_title,
-          x_fract: x_fract, y_fract: y_fract, z_fract: z_fract }
+          x_fract: x_fract, y_fract: y_fract, z_fract: z_fract,
+          atom_map: atom_map }
       end
 
       # Whole-number count the subscript denotes, with or without

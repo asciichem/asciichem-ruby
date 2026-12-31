@@ -87,6 +87,7 @@ module AsciiChem
         if atom.x_fract && atom.y_fract && atom.z_fract
           parts << "@f(#{format_coord(atom.x_fract)},#{format_coord(atom.y_fract)},#{format_coord(atom.z_fract)})"
         end
+        parts << "@map(#{atom.atom_map})" if atom.atom_map
         parts.join
       end
 
