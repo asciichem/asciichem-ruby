@@ -273,6 +273,47 @@ asciichem oxidation -i "H_2SO_4" [--json]
   (`S_4O_6^2-`) or an ambiguous assignment (`SOCl_2`) raises explicitly
   instead of guessing.
 
+== CIF interchange
+
+CIF (IUCr Crystallographic Information File) import and export for the
+`crystal[...]` model (issue
+https://github.com/asciichem/asciichem-ruby/issues/346[asciichem-ruby#346]):
+
+[source,ruby]
+----
+AsciiChem::Cif.parse(source)   # => Model::Formula (one Crystal per data_ block)
+AsciiChem.parse_cif(source)    # the same, top-level convenience
+crystal.to_cif                 # minimal deterministic CIF
+AsciiChem::Cif.write(formula)  # one data block per crystal
+----
+
+[source,sh]
+----
+asciichem convert -f nacl.cif --from cif -t text
+asciichem convert -i "crystal[NaCl](a=5.64,sg=Fm-3m){Na@f(0,0,0)}" -t cif
+----
+
+- **Import** reads `data_<name>` blocks, cell tags
+  (`_cell_length_a/b/c`, `_cell_angle_alpha/beta/gamma`, with standard
+  uncertainties like `5.640(2)` dropped), the space group from
+  `_symmetry_space_group_name_H-M` (then `_space_group_name_H-M_alt`,
+  `_space_group_IT_number`, `_symmetry_Int_Tables_number`), and
+  `_atom_site_*` loops (`_atom_site_label`, `_atom_site_type_symbol`,
+  `_atom_site_fract_x/_y/_z`, optional `_atom_site_occupancy`) into
+  `@f(x,y,z)` atoms; the label is kept as the atom title
+  (`@t("Na1")`). Comments (`#`), quoted values, and `;` text fields are
+  handled. Multiple `data_` blocks become one `Crystal` node each.
+  Non-atom-site loops (symmetry operations, geometry tables) are
+  skipped; an `_atom_site_*` loop without fractional coordinates, a
+  malformed number, an unterminated quote/text field, a loop whose
+  value count does not divide its columns, or a `save_` frame rejects
+  with a positioned `ParseError`.
+- **Export** writes `data_<name>`, the set cell tags, the space group
+  (quoted when it contains spaces), and an atom_site loop with
+  fractional coordinates — deterministic number formatting, labels from
+  `atom_title` or `<Element><n>`. `crystal → CIF → import` reproduces
+  the same model; atoms must carry fractional coordinates.
+
 == Threads and Ractors
 
 The Ractor boundary follows one rule: **global read-only content is

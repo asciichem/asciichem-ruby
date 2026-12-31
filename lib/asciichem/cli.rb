@@ -277,6 +277,7 @@ module AsciiChem
       when 'asciichem' then AsciiChem.parse(source)
       when 'smiles' then AsciiChem.parse_smiles(source)
       when 'molfile' then molfile_formula(source)
+      when 'cif' then AsciiChem::Cif.parse(source)
       else
         raise AsciiChem::ParseError, "unknown --from grammar: #{from}"
       end
@@ -293,6 +294,7 @@ module AsciiChem
       return formula.to_cml if format.to_sym == :cml
       return formula.to_model_json if format.to_sym == :'model-json'
       return formula.to_smiles if format.to_sym == :smiles
+      return AsciiChem::Cif.write(formula) if format.to_sym == :cif
       return formula.nodes.first.to_molfile if format.to_sym == :molfile
 
       AsciiChem::Formatter.render(format.to_sym, formula)

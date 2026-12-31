@@ -13,6 +13,7 @@ module AsciiChem
   autoload :Citation, "asciichem/citation"
   autoload :Cml, "asciichem/cml"
   autoload :ChemomerLib, "asciichem/chemomer_lib"
+  autoload :Cif, "asciichem/cif"
   autoload :Context, "asciichem/context"
   autoload :Error, "asciichem/errors"
   autoload :ParseError, "asciichem/errors"
@@ -71,6 +72,12 @@ module AsciiChem
   # preserving atom coordinates.
   def self.parse_molfile(text)
     Molfile.parse(text)
+  end
+
+  # Ingests CIF (IUCr Crystallographic Information File) into the
+  # semantic model: one Model::Crystal per data block.
+  def self.parse_cif(source)
+    Cif.parse(source)
   end
 
   # Prepares worker Ractors; call once on the main Ractor before
