@@ -172,6 +172,7 @@ RSpec.describe "AsciiChem edge cases" do
         :identifier_format,
         :identity_cross_check,
         :isotope_sanity,
+        :mechanism_flow,
         :spectrum_peaks,
         :unclosed_ring,
         :valence,
