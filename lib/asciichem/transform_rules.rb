@@ -242,6 +242,37 @@ module AsciiChem
         Model::Adduct.new(components: parts)
       end
 
+      # -- the free electron (grammar v0.12.0) -----------------------------
+
+      # `e^-` — the charge superscript is optional (bare `e` normalises
+      # to the canonical `e^-`), `e^+` is the positive partner and a
+      # leading coefficient carries the count (`2e^-`).
+      rule(electron: subtree(:attrs)) do
+        hash = attrs.is_a?(Hash) ? attrs : {}
+        Model::Electron.new(
+          coefficient: CoefficientNormaliser.new(hash[:coefficient]).to_s,
+          charge: hash[:charge].nil? || hash[:charge].to_s.empty? ? '-' : hash[:charge].to_s
+        )
+      end
+
+      # -- electrochemical cells (grammar v0.12.0) -------------------------
+
+      # A half-cell: the electrode molecule plus each `|`-separated
+      # species, in author order (the boundary capture is
+      # semantics-free, as the adduct's dot).
+      rule(half_cell: subtree(:data)) do
+        hash = data.is_a?(Hash) ? data : {}
+        first = hash[:molecule]
+        rest = Array(hash[:rest]).map { |entry| entry.is_a?(Hash) ? entry[:molecule] : entry }
+        Model::HalfCell.new(species: ([first] + rest).compact)
+      end
+
+      # The cell: the two half-cells joined by the salt bridge `||`.
+      rule(cell: subtree(:data)) do
+        hash = data.is_a?(Hash) ? data : {}
+        Model::Cell.new(left: hash[:left], right: hash[:right])
+      end
+
       # -- annotated molecules -------------------------------------------
       #
       # An annotated molecule wraps a built Model::Molecule with

@@ -413,9 +413,27 @@ module AsciiChem
       def participant_to_canonical(molecule, role)
         Chemicalml::Cml::Reactant.new(
           substance: Chemicalml::Cml::Substance.new(
-            molecule: molecule_to_canonical(molecule),
+            molecule: electron?(molecule) ? electron_to_canonical(molecule) : molecule_to_canonical(molecule),
             role: role
           )
+        )
+      end
+
+      def electron?(node)
+        node.is_a?(AsciiChem::Model::Electron)
+      end
+
+      # CML has no electron species: carry a reaction term's free
+      # electron as an atom-less molecule titled `electron` (the
+      # charge folded into the title when positive) with `count` for
+      # the coefficient. FromCanonical's term_from_canonical is the
+      # inverse.
+      def electron_to_canonical(electron)
+        title = electron.charge == '-' ? 'electron' : "electron:#{electron.charge}"
+        Chemicalml::Cml::Molecule.new(
+          id: @ids.next(:molecule),
+          title: title,
+          count: electron.coefficient
         )
       end
 

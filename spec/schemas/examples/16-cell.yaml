@@ -1,0 +1,29 @@
+# 16 — Electrochemical cell
+
+# `Zn(s) | Zn^2+(aq) || Cu^2+(aq) | Cu(s)`: the Daniell cell — half-cells
+# joined by the salt bridge.
+type: cell
+left:
+  - type: molecule
+    nodes:
+      - type: atom
+        element: Zn
+    phase: solid
+  - type: molecule
+    nodes:
+      - type: atom
+        element: Zn
+        charge: 2+
+    phase: aqueous
+right:
+  - type: molecule
+    nodes:
+      - type: atom
+        element: Cu
+        charge: 2+
+    phase: aqueous
+  - type: molecule
+    nodes:
+      - type: atom
+        element: Cu
+    phase: solid

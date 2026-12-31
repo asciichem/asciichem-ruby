@@ -164,5 +164,23 @@ properties:
                                     then:
                                       "$ref": adduct.yaml
                                     else:
-                                        "$ref": calculation.yaml
+                                      if:
+                                        properties:
+                                          type:
+                                            const: electron
+                                        required:
+                                        - type
+                                      then:
+                                        "$ref": electron.yaml
+                                      else:
+                                        if:
+                                          properties:
+                                            type:
+                                              const: cell
+                                          required:
+                                          - type
+                                        then:
+                                          "$ref": cell.yaml
+                                        else:
+                                          "$ref": calculation.yaml
 additionalProperties: false

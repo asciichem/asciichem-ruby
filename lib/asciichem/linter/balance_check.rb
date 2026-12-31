@@ -67,6 +67,10 @@ module AsciiChem
           mult = (node.multiplicity || "1").to_i
           mult = 1 if mult.zero?
           enumerate_many(node.nodes, multiplier * mult)
+        when AsciiChem::Model::Electron
+          # The free electron (grammar v0.12.0) carries no atoms; it
+          # participates in charge conservation only (ChargeBalanceCheck).
+          {}
         else
           nil
         end

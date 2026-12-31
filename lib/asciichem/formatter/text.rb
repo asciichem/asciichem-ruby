@@ -220,6 +220,24 @@ module AsciiChem
     adduct.components.map { |c| render_node(c) }.join(" . ")
   end
 
+  # The free electron (grammar v0.12.0): canonical `e^-` (`e` and
+  # `e^+` normalise through the charge).
+  def visit_electron(electron)
+    "#{electron.coefficient}e^#{electron.charge}"
+  end
+
+  # One half-cell: the electrode and electrolyte joined by the phase
+  # boundary `|`.
+  def visit_half_cell(half_cell)
+    half_cell.species.map { |s| render_node(s) }.join(" | ")
+  end
+
+  # The electrochemical cell: two half-cells joined by the salt bridge
+  # `||`.
+  def visit_cell(cell)
+    "#{render_node(cell.left)} || #{render_node(cell.right)}"
+  end
+
   def visit_mechanism(mech)
         parts = ["mechanism"]
         unless mech.steps.empty? && mech.spectators.empty?

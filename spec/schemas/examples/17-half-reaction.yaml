@@ -1,0 +1,19 @@
+# 17 — Half-reaction with a free electron
+
+# `Fe^3+ + e^- -> Fe^2+`: the electron is a reaction term.
+type: reaction
+arrow: forward
+reactants:
+  - type: molecule
+    nodes:
+      - type: atom
+        element: Fe
+        charge: 3+
+  - type: electron
+    charge: "-"
+products:
+  - type: molecule
+    nodes:
+      - type: atom
+        element: Fe
+        charge: 2+

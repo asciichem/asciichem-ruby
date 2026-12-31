@@ -13,11 +13,29 @@ properties:
   reactants:
     type: array
     items:
-      $ref: "molecule.yaml"
+      if:
+        properties:
+          type:
+            const: electron
+        required:
+        - type
+      then:
+        "$ref": electron.yaml
+      else:
+        "$ref": molecule.yaml
   products:
     type: array
     items:
-      $ref: "molecule.yaml"
+      if:
+        properties:
+          type:
+            const: electron
+        required:
+        - type
+      then:
+        "$ref": electron.yaml
+      else:
+        "$ref": molecule.yaml
   arrow:
     default: forward
     enum: [forward, reverse, equilibrium, resonance, donation, removal]

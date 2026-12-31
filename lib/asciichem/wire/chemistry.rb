@@ -25,8 +25,8 @@ module AsciiChem
     class Reaction < Base
       wire_type "reaction"
 
-      attribute :reactants, "AsciiChem::Wire::Molecule", collection: true
-      attribute :products, "AsciiChem::Wire::Molecule", collection: true
+      attribute :reactants, Base, collection: true
+      attribute :products, Base, collection: true
       attribute :arrow, :string
       attribute :conditions, ReactionConditions
       json do

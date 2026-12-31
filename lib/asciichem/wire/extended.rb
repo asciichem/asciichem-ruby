@@ -47,6 +47,30 @@ module AsciiChem
       end
     end
 
+    class Electron < Base
+      wire_type "electron"
+
+      attribute :coefficient, :string
+      attribute :charge, :string
+      json do
+        map "type", to: :type
+        map "coefficient", to: :coefficient
+        map "charge", to: :charge
+      end
+    end
+
+    class Cell < Base
+      wire_type "cell"
+
+      attribute :left, Molecule, collection: true
+      attribute :right, Molecule, collection: true
+      json do
+        map "type", to: :type
+        map "left", to: :left
+        map "right", to: :right
+      end
+    end
+
     class SpectrumPeak < Lutaml::Model::Serializable
       attribute :position, :string
       attribute :intensity, :string

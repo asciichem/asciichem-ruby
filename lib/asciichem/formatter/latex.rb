@@ -194,6 +194,21 @@ module AsciiChem
         adduct.components.map { |c| render_node(c) }.join("\\cdot ")
       end
 
+      # The free electron (grammar v0.12.0): mhchem's `e^-` inside
+      # `\ce{...}` (the charge braced when it is not alphanumeric).
+      def visit_electron(electron)
+        prefix = blank?(electron.coefficient) ? "" : electron.coefficient.to_s
+        "#{prefix}e^#{wrap(electron.charge)}"
+      end
+
+      def visit_half_cell(half_cell)
+        half_cell.species.map { |s| render_node(s) }.join(" | ")
+      end
+
+      def visit_cell(cell)
+        "#{render_node(cell.left)} || #{render_node(cell.right)}"
+      end
+
       def visit_mechanism(mech)
         parts = ["\\text{mechanism}"]
         return parts.join if mech.steps.empty? && mech.spectators.empty?
