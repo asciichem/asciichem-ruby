@@ -83,20 +83,29 @@ module AsciiChem
     end
 
     # Minimal stdlib HTTP transport. No runtime gem dependencies.
+    # Posture (asciichem-rs#144): HTTPS only, at most
+    # Limits::MAX_REDIRECTS redirects, 5s connect / 10s read timeouts,
+    # and a Limits::MAX_RESPONSE_BYTES response ceiling (the declared
+    # Content-Length is checked first, then the streamed body is
+    # capped).
     class NetFetch
-      def get(url, headers = {}, limit = 3)
+      MAX_RESPONSE_BYTES = AsciiChem::Limits::MAX_RESPONSE_BYTES
+
+      def get(url, headers = {}, limit = AsciiChem::Limits::MAX_REDIRECTS)
         raise Error, "too many redirects" if limit.zero?
 
         uri = URI(url)
-        merged = { "User-Agent" => "asciichem-resolver" }.merge(headers)
-        response = Net::HTTP.start(uri.host, uri.port, use_ssl: true,
-                                  open_timeout: 5, read_timeout: 10) do |http|
-          http.request(Net::HTTP::Get.new(uri.request_uri, merged))
-        end
+        raise Error, "resolver URLs must be https: #{url}" unless uri.is_a?(URI::HTTPS)
+
+        response, body = request(uri, headers)
 
         case response
-        when Net::HTTPSuccess then response.body
-        when Net::HTTPRedirection then get(URI.join(uri, response["location"]).to_s, headers, limit - 1)
+        when Net::HTTPSuccess then body
+        when Net::HTTPRedirection
+          location = response["location"]
+          raise Error, "redirect without a location" unless location
+
+          get(URI.join(uri, location).to_s, headers, limit - 1)
         when Net::HTTPNotFound then nil
         else
           raise Error, "HTTP #{response.code}: #{response.message}"
@@ -111,6 +120,40 @@ module AsciiChem
               'Timeout, whose state a worker Ractor cannot read — resolve ' \
               'once on the main Ractor and let the cache serve the workers, ' \
               'or inject a fetch: transport'
+      end
+
+      # Reads a response body, raising when it exceeds the ceiling.
+      # Public so the boundary is spec-able without a live socket.
+      def self.read_capped(response)
+        declared = response["content-length"]
+        raise_too_large if declared && declared.to_i > MAX_RESPONSE_BYTES
+
+        body = +""
+        response.read_body do |chunk|
+          body << chunk
+          raise_too_large if body.bytesize > MAX_RESPONSE_BYTES
+        end
+        body
+      end
+
+      def self.raise_too_large
+        raise Error, "resolver response exceeds the #{MAX_RESPONSE_BYTES}-byte limit"
+      end
+
+      private
+
+      def request(uri, headers)
+        merged = { "User-Agent" => "asciichem-resolver" }.merge(headers)
+        response = nil
+        body = nil
+        Net::HTTP.start(uri.host, uri.port, use_ssl: true,
+                        open_timeout: 5, read_timeout: 10) do |http|
+          http.request(Net::HTTP::Get.new(uri.request_uri, merged)) do |res|
+            response = res
+            body = self.class.read_capped(res) if res.is_a?(Net::HTTPSuccess)
+          end
+        end
+        [response, body]
       end
     end
   end

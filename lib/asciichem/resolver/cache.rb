@@ -34,9 +34,14 @@ module AsciiChem
         Digest::SHA256.hexdigest("#{source}:#{convention}:#{value}")
       end
 
+      # The cache respects the network ceiling (asciichem-rs#144): an
+      # entry larger than Limits::MAX_RESPONSE_BYTES is treated as a
+      # miss, and a substance whose entry would exceed it is not
+      # written.
       def read(key)
         path = File.join(dir, "#{key}.json")
         return nil unless File.file?(path)
+        return nil if File.size(path) > AsciiChem::Limits::MAX_RESPONSE_BYTES
 
         entry = Yeptris::JSON.load(File.read(path))
         return nil if stale?(entry)
@@ -47,12 +52,15 @@ module AsciiChem
       end
 
       def write(key, substance)
-        FileUtils.mkdir_p(dir)
-        File.write(File.join(dir, "#{key}.json"), Yeptris::JSON.dump({
+        payload = Yeptris::JSON.dump({
           cached_at: Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
           ttl_seconds: @ttl,
           substance: Yeptris::JSON.load(substance.to_model_json)
-        }, pretty: true))
+        }, pretty: true)
+        return substance if payload.bytesize > AsciiChem::Limits::MAX_RESPONSE_BYTES
+
+        FileUtils.mkdir_p(dir)
+        File.write(File.join(dir, "#{key}.json"), payload)
         substance
       end
 
