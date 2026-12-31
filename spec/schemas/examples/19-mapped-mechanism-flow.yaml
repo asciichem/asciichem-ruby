@@ -1,0 +1,36 @@
+# 19 — Mapped mechanism flow (#351): a flow endpoint `:N` carries the
+# atom-map number (`sourceAtomMap` / `targetAtomMap`) beside the
+# canonical endpoint text.
+type: mechanism
+steps:
+  - label: s1
+    reaction:
+      type: reaction
+      reactants:
+        - type: molecule
+          nodes:
+            - type: atom
+              element: C
+              atomMap: "1"
+            - type: bond
+              kind: single
+            - type: atom
+              element: Br
+              atomMap: "2"
+      products:
+        - type: molecule
+          nodes:
+            - type: atom
+              element: C
+              atomMap: "1"
+        - type: molecule
+          nodes:
+            - type: atom
+              element: Br
+              atomMap: "2"
+      arrow: forward
+    flows:
+      - source: ":2"
+        target: ":1"
+        sourceAtomMap: "2"
+        targetAtomMap: "1"
