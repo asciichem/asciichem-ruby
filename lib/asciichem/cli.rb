@@ -11,7 +11,7 @@ module AsciiChem
     package_name 'asciichem'
 
     desc 'convert -i INPUT -t FORMAT',
-         'Convert INPUT to FORMAT (mathml|text|html|latex|svg|structural-svg|model-json|cml|smiles|reaction-smiles|molfile|sdf|xyz)'
+         'Convert INPUT to FORMAT (mathml|text|html|latex|svg|structural-svg|model-json|cml|smiles|molfile)'
     method_option :input, aliases: '-i', type: :string,
                           desc: "Source text (or '-' for stdin)"
     method_option :file, aliases: '-f', type: :string,
