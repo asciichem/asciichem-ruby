@@ -37,6 +37,10 @@ Metrics/ClassLength:
   Exclude:
     - "lib/asciichem/parser.rb"
     - "lib/asciichem/transform.rb"
+    # The HELM reader/writer and biologic expansion are cohesive
+    # grammar/chemistry modules; splitting them would obscure the flow.
+    - "lib/asciichem/helm.rb"
+    - "lib/asciichem/biologic_expansion.rb"
 
 # Specs read better with non-trivial blocks.
 Metrics/BlockLength:

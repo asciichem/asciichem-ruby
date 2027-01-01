@@ -227,7 +227,7 @@ module AsciiChem
       exit 1
     end
 
-    desc 'identity -i INPUT', 'Derive InChI/InChIKey locally from the structure (offline; requires an InChI engine)'
+    desc 'identity -i INPUT', 'Derive InChI/InChIKey locally from the structure, or a sequence identity for biologics (offline; InChI requires an engine)'
     method_option :input, aliases: '-i', type: :string,
                           desc: "Source text (or '-' for stdin)"
     method_option :file, aliases: '-f', type: :string,
@@ -236,15 +236,22 @@ module AsciiChem
                          desc: 'Input grammar: asciichem|smiles|molfile'
     method_option :engine_bin, type: :string,
                                desc: 'Path to the inchi-1 binary (overrides the configured engine)'
+    method_option :expand, type: :boolean, default: false,
+                           desc: 'Expand a polymer, peptide, or nucleic acid to a structure and derive InChI/InChIKey'
     def identity
       formula = ingest(read_source, options[:from])
-      reject_not_inchi_able(formula)
+      biologic = formula.nodes.find { |candidate| AsciiChem::Inchi.not_inchi_able_kind(candidate) }
+      unless biologic.nil?
+        print_biologic_identity(biologic)
+        return
+      end
+
       molecules = molecules_in(formula)
       unless molecules.length == 1
         raise AsciiChem::Error, "identity derivation needs exactly one molecule, got #{molecules.length}"
       end
 
-      engine = options[:engine_bin] ? AsciiChem::Inchi::BinaryEngine.new(bin: options[:engine_bin]) : native_engine
+      engine = identity_engine
       derived = AsciiChem::Inchi.identity_for(molecules.first, engine: engine)
       puts derived.inchi
       puts derived.inchikey if derived.inchikey
@@ -255,13 +262,20 @@ module AsciiChem
 
     private
 
-    # Polymers, peptides, and nucleic acids have no InChI form; say so
-    # by name instead of the generic "needs exactly one molecule".
-    def reject_not_inchi_able(formula)
-      node = formula.nodes.find { |candidate| AsciiChem::Inchi.not_inchi_able_kind(candidate) }
-      return unless node
+    def print_biologic_identity(node)
+      derived = AsciiChem::Inchi.identity_for(node, engine: identity_engine, expand: options[:expand])
+      puts "sequence-sha256: #{derived.sequence_sha256}"
+      puts "helm: #{derived.helm}" if derived.helm
+      return unless derived.inchi
 
-      raise AsciiChem::Error, "not InChI-able: #{AsciiChem::Inchi.not_inchi_able_kind(node)}"
+      puts derived.inchi
+      puts derived.inchikey if derived.inchikey
+    end
+
+    def identity_engine
+      return AsciiChem::Inchi::BinaryEngine.new(bin: options[:engine_bin]) if options[:engine_bin]
+
+      native_engine
     end
 
     def read_source

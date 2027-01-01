@@ -183,17 +183,25 @@ positioned error. Native HELM node syntax is not proposed.
 1. **Keywords**: three distinct keywords `polymer`, `peptide`,
    `nucleic` — not a unified `biopolymer[kind]` node.
 2. **Direction tokens**: ASCII `N->C` / `C->N` and `5->3` / `3->5`.
-3. **Residue codes**: three-letter codes only in the first cut
-   (one-letter codes deferred; HELM one-letter codes are mapped to
-   three-letter codes on ingest).
-4. **One-letter ambiguity**: not applicable — no one-letter AsciiChem
-   peptide syntax.
+3. **Residue codes**: three-letter canonical codes; one-letter
+   shorthand (`A`–`V`, `U` Sec, `O` Pyl) is accepted by the parser and
+   canonicalises to three-letter text (asciichem-ruby#375, implemented
+   2027-01-01).
+4. **One-letter ambiguity**: `D` and `L` before a three-letter residue
+   token are prefix modifiers (`D-Ala`, `L-Ala`); before a one-letter
+   token (or a suffix/end) they are the Asp/Leu residue codes
+   (`D-A-G` is Asp-Ala-Gly, `A-D` is Ala-Asp). Other one-letter codes
+   are unambiguous inside a peptide body.
 5. **HELM**: ingest/egress edge only (`--from helm`, `-t helm`), no
    native `helm` node. Supported subset: `PEPTIDE1` (three-letter or
-   one-letter natural residues, `[dX]` D-residues), `DNA1{d(B)P...}` /
-   `RNA1{R(B)P...}` (or bare letters), `$$$$V2.0`. Egress emits
-   one-letter peptide HELM and `d(B)P` / `R(B)P` nucleic HELM; reversed
-   direction, caps, and modifications raise `FormatError`.
+   one-letter natural residues including `U`/`O`, `[dX]` D-residues,
+   bracketed modifications `[Ac-Ala]`/`[Ser-NH2]`, terminal caps
+   `[N=...]`/`[C=...]` with `[ac]`/`[Ac]` and `[am]`/`[NH2]` ingest
+   aliases), `DNA1{d(B)P...}` / `RNA1{R(B)P...}` (or bare letters,
+   modified `d(B(m))P` / `R(B(m))P`, caps `[N=...]`/`[C=...]`),
+   `$$$$V2.0`. Reversed directions are emitted in chemical order
+   (N→C / 5'→3'); ingest yields the default direction
+   (asciichem-ruby#374, implemented 2027-01-01).
 
 Implementation notes: block parameters accept only `n`; the parser
 stores authored `n` and block-count strings and the `:polymer_count`
@@ -201,3 +209,14 @@ linter validates them (positive integer or `unknown`); the
 `:biologic_sequence` linter checks residue codes and base alphabets on
 directly constructed models. CML carries all three through the `aci:`
 top-level text channel (see the model-and-wire contract above).
+
+Identity implementation (asciichem-ruby#373, 2027-01-01):
+`Inchi.identity_for` returns `sequence_sha256` (SHA-256 of the node's
+canonical text) and `helm` (peptides and nucleic acids); `expand: true`
+/ CLI `--expand` expands within `BiologicExpansion::MAX_ATOMS` (256):
+fixed-`n` single-block polymers from structural repeat units (formula-
+compressed groups such as `C_6H_5` are rejected), peptides (L/D,
+prefix acyl and suffix modifiers, N/C caps), and unmodified DNA/RNA
+sequences; the expanded molecule derives InChI/InChIKey through the
+configured engine. Engine-level rejection `not InChI-able: <kind>`
+remains for a biologic node passed directly to an engine.

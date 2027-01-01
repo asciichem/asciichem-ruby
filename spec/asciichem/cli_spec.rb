@@ -340,24 +340,45 @@ RSpec.describe AsciiChem::Cli do
         .to raise_error(SystemExit) { |e| expect(e.status).to eq(5) }
     end
 
-    it 'exits 5 with not-InChI-able for polymers, peptides, and nucleic acids' do
-      {
-        'polymer[PE](n=10){CH_2-CH_2}' => 'polymer',
-        'peptide(direction=N->C){Ala-Gly}' => 'peptide',
-        'nucleic[DNA](direction=5->3){A-G-C-T}' => 'nucleic-acid'
-      }.each do |source, kind|
-        err = StringIO.new
-        original = $stderr
-        $stderr = err
-        begin
-          described_class.start(['identity', '-i', source])
-        rescue SystemExit => e
-          expect(e.status).to eq(5)
-        ensure
-          $stderr = original
-        end
-        expect(err.string).to include("Identity error: not InChI-able: #{kind}")
+    it 'prints a sequence identity for polymers, peptides, and nucleic acids' do
+      out = run('identity', '-i', 'peptide(direction=N->C){Ala-Gly}')
+      expect(out).to match(/\Asequence-sha256: [0-9a-f]{64}\nhelm: PEPTIDE1\{A\.G\}\$\$\$\$V2\.0\n\z/)
+
+      out = run('identity', '-i', 'nucleic[DNA](direction=5->3){A-G-C-T}')
+      expect(out).to include('sequence-sha256: ')
+      expect(out).to include('helm: DNA1{d(A)P.d(G)P.d(C)P.d(T)P}$$$$V2.0')
+
+      out = run('identity', '-i', 'polymer[PE](n=10){CH_2-CH_2}')
+      expect(out).to match(/\Asequence-sha256: [0-9a-f]{64}\n\z/)
+    end
+
+    it 'derives InChI by expanding a biologic node with --expand' do
+      out = run('identity', '-i', 'peptide(direction=N->C){Ala-Gly}',
+                '--expand', '--engine-bin', stub_bin)
+      expect(out).to include('sequence-sha256: ')
+      expect(out).to include("helm: PEPTIDE1{A.G}$$$$V2.0\n")
+      expect(out).to include("InChI=1S/C5H10N2O3/c1-3(6)5(10)7-2-4(8)9/h3H,2,6H2,1H3,(H,7,10)(H,8,9)/t3-/m0/s1\n")
+      expect(out).to include("CXISPYVYMQWFLE-VKHMYHEASA-N\n")
+
+      out = run('identity', '-i', 'polymer[PE](n=2,head=H,tail=H){CH_2-CH_2}',
+                '--expand', '--engine-bin', stub_bin)
+      expect(out).to include("InChI=1S/C4H10/c1-3-4-2/h3-4H2,1-2H3\n")
+      expect(out).to include("IJDNQMDRQITEOD-UHFFFAOYSA-N\n")
+    end
+
+    it 'exits 5 when --expand cannot expand the biologic node' do
+      err = StringIO.new
+      original = $stderr
+      $stderr = err
+      begin
+        described_class.start(['identity', '-i', 'polymer[PE](n=unknown){CH_2-CH_2}',
+                               '--expand', '--engine-bin', stub_bin])
+      rescue SystemExit => e
+        expect(e.status).to eq(5)
+      ensure
+        $stderr = original
       end
+      expect(err.string).to include('Identity error: cannot expand polymer')
     end
   end
 

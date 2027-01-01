@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "digest"
 require "yeptris/json"
 require "moxml"
 require "yaml"
@@ -387,19 +388,46 @@ RSpec.describe "polymers (grammar v0.14.0)" do
   end
 
   describe "identity posture" do
-    it "rejects InChI derivation for a polymer by name" do
+    let(:stub_bin) { File.expand_path('../fixtures/inchi/stub-inchi-1', __dir__) }
+
+    it "returns a sequence-level identity for a polymer" do
       node = polymer("polymer[PE](n=unknown){CH_2-CH_2}")
-      expect { AsciiChem::Inchi.identity_for(node) }
-        .to raise_error(AsciiChem::Error, /not InChI-able: polymer/)
+      identity = AsciiChem::Inchi.identity_for(node)
+      expect(identity.sequence_sha256)
+        .to eq(Digest::SHA256.hexdigest("polymer[PE](n=unknown){CH_2-CH_2}"))
+      expect(identity.helm).to be_nil
+      expect(identity.inchi).to be_nil
     end
 
-    it "rejects InChI derivation even when no engine is configured" do
+    it "returns a sequence-level identity even when no engine is configured" do
       previous = AsciiChem::Inchi.engine
       AsciiChem::Inchi.engine = nil
-      expect { AsciiChem::Inchi.identity_for(polymer("polymer[PE](n=10){CH_2-CH_2}")) }
-        .to raise_error(AsciiChem::Error, /not InChI-able: polymer/)
+      identity = AsciiChem::Inchi.identity_for(polymer("polymer[PE](n=10){CH_2-CH_2}"))
+      expect(identity.sequence_sha256).to match(/\A[0-9a-f]{64}\z/)
     ensure
       AsciiChem::Inchi.engine = previous
+    end
+
+    it "expands a fixed-n single-block polymer to a discrete molecule with expand: true" do
+      node = polymer("polymer[PE](n=2,head=H,tail=H){CH_2-CH_2}")
+      engine = AsciiChem::Inchi::BinaryEngine.new(bin: stub_bin)
+      identity = AsciiChem::Inchi.identity_for(node, engine: engine, expand: true)
+      expect(identity.inchi).to eq("InChI=1S/C4H10/c1-3-4-2/h3-4H2,1-2H3")
+      expect(identity.inchikey).to eq("IJDNQMDRQITEOD-UHFFFAOYSA-N")
+      expect(identity.sequence_sha256).to match(/\A[0-9a-f]{64}\z/)
+    end
+
+    it "rejects expansion of an unknown or block polymer" do
+      engine = AsciiChem::Inchi::BinaryEngine.new(bin: stub_bin)
+      expect do
+        AsciiChem::Inchi.identity_for(polymer("polymer[PE](n=unknown){CH_2-CH_2}"),
+                                      engine: engine, expand: true)
+      end.to raise_error(AsciiChem::Error, /cannot expand polymer: degree of polymerization/)
+
+      block = polymer("polymer[PS-b-PMMA](n=2){block[PS](n=1){CH_2-CH_2} . block[PMMA](n=1){CH_2-CH_2}}")
+      expect do
+        AsciiChem::Inchi.identity_for(block, engine: engine, expand: true)
+      end.to raise_error(AsciiChem::Error, /only a single plain repeat-unit block/)
     end
   end
 end

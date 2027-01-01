@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "digest"
 require "yeptris/json"
 require "moxml"
 require "yaml"
@@ -340,10 +341,36 @@ RSpec.describe "nucleic acids (grammar v0.14.0)" do
   end
 
   describe "identity posture" do
-    it "rejects InChI derivation for a nucleic acid by name" do
+    let(:stub_bin) { File.expand_path('../fixtures/inchi/stub-inchi-1', __dir__) }
+
+    it "returns a sequence-level identity with the canonical HELM" do
       node = nucleic("nucleic[DNA](direction=5->3){A-G-C-T}")
-      expect { AsciiChem::Inchi.identity_for(node) }
-        .to raise_error(AsciiChem::Error, /not InChI-able: nucleic-acid/)
+      identity = AsciiChem::Inchi.identity_for(node)
+      expect(identity.sequence_sha256)
+        .to eq(Digest::SHA256.hexdigest("nucleic[DNA](direction=5->3){A-G-C-T}"))
+      expect(identity.helm).to eq("DNA1{d(A)P.d(G)P.d(C)P.d(T)P}$$$$V2.0")
+      expect(identity.inchi).to be_nil
+    end
+
+    it "expands unmodified bases and derives InChI with expand: true" do
+      node = nucleic("nucleic[DNA]{A-G}")
+      engine = AsciiChem::Inchi::BinaryEngine.new(bin: stub_bin)
+      identity = AsciiChem::Inchi.identity_for(node, engine: engine, expand: true)
+      expect(identity.inchi)
+        .to eq("InChI=1S/C20H25N10O9P/c21-16-14-17(24-5-23-16)29(6-25-14)13-2-9(10(3-31)37-13)" \
+               "39-40(34,35)36-4-11-8(32)1-12(38-11)30-7-26-15-18(30)27-20(22)28-19(15)33" \
+               "/h5-13,31-32H,1-4H2,(H,34,35)(H2,21,23,24)(H3,22,27,28,33)" \
+               "/t8-,9-,10+,11+,12+,13+/m0/s1")
+      expect(identity.inchikey).to eq("HCGVHZGSMKEALA-LSUSWQKBSA-N")
+    end
+
+    it "rejects expansion of a modified base" do
+      node = nucleic("nucleic[DNA]{A-G}")
+      node.bases.first.modification = "m6A"
+      engine = AsciiChem::Inchi::BinaryEngine.new(bin: stub_bin)
+      expect do
+        AsciiChem::Inchi.identity_for(node, engine: engine, expand: true)
+      end.to raise_error(AsciiChem::Error, /modified base/)
     end
   end
 end
