@@ -391,8 +391,10 @@ module AsciiChem
                 "cannot expand polymer: formula-compressed atom #{atom.element}_#{atom.subscript} " \
                 "does not define a unique structure"
         end
-        unsupported = [atom.isotope, atom.charge, atom.oxidation_state, atom.lone_pairs,
-                       atom.radical_electrons, atom.aromatic]
+        unsupported = [atom.isotope, atom.atomic_number, atom.superscript, atom.charge,
+                       atom.oxidation_state, atom.lone_pairs, atom.radical_electrons,
+                       atom.ring_closures, atom.aromatic, atom.hydrogens, atom.atom_parity,
+                       atom.chirality, atom.atom_map]
         return if unsupported.all? { |value| value.nil? || value == false }
 
         raise AsciiChem::Error,

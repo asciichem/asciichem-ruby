@@ -97,6 +97,11 @@ RSpec.describe AsciiChem::BiologicExpansion do
         .to raise_error(AsciiChem::Error, /formula-compressed atom C_6/)
     end
 
+    it "rejects annotated repeat-unit atoms such as ring closures" do
+      expect { expand("polymer[CP](n=2){C1-C-C1}") }
+        .to raise_error(AsciiChem::Error, /annotated atom C/)
+    end
+
     it "rejects an n beyond the atom cap" do
       expect { expand("polymer[PE](n=1000){CH_2-CH_2}") }
         .to raise_error(AsciiChem::Error, /exceeds the atom cap/)
