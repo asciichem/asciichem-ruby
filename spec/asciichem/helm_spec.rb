@@ -26,10 +26,39 @@ RSpec.describe AsciiChem::Helm do
       expect(node.residues.map(&:code)).to eq(expected)
     end
 
+    it "maps the one-letter codes U and O to Sec and Pyl" do
+      node = described_class.parse("PEPTIDE1{U.O}$$$$V2.0").nodes.first
+      expect(node.residues.map(&:code)).to eq(%w[Sec Pyl])
+    end
+
     it "maps [dX] D-residues to the D modification" do
       node = described_class.parse("PEPTIDE1{[dA].G.[dS]}$$$$V2.0").nodes.first
       expect(node.residues.map(&:code)).to eq(%w[Ala Gly Ser])
       expect(node.residues.map(&:modification)).to eq(["D", nil, "D"])
+    end
+
+    it "parses bracketed prefix and suffix residue modifications" do
+      node = described_class.parse("PEPTIDE1{[Ac-Ala].G.[Ser-NH2]}$$$$V2.0").nodes.first
+      expect(node.residues.map(&:code)).to eq(%w[Ala Gly Ser])
+      expect(node.residues.map(&:modification)).to eq(["Ac", nil, "NH2"])
+    end
+
+    it "parses generic terminal caps and the [ac]/[am] aliases" do
+      node = described_class.parse("PEPTIDE1{[N=Ac].A.G.[C=NH2]}$$$$V2.0").nodes.first
+      expect(node.n_cap).to eq("Ac")
+      expect(node.c_cap).to eq("NH2")
+
+      node = described_class.parse("PEPTIDE1{[ac].A.G.[am]}$$$$V2.0").nodes.first
+      expect(node.n_cap).to eq("Ac")
+      expect(node.c_cap).to eq("NH2")
+    end
+
+    it "parses a bracketed modification with a terminal cap" do
+      node = described_class.parse("PEPTIDE1{[N=Boc].[D-Ala].G.[C=OH]}$$$$V2.0").nodes.first
+      expect(node.n_cap).to eq("Boc")
+      expect(node.c_cap).to eq("OH")
+      expect(node.residues.map(&:code)).to eq(%w[Ala Gly])
+      expect(node.residues.map(&:modification)).to eq(["D", nil])
     end
 
     it "accepts a trailing newline after the version header" do
@@ -70,6 +99,25 @@ RSpec.describe AsciiChem::Helm do
       node = described_class.parse("DNA1{d(A).d(T)}$$$$V2.0").nodes.first
       expect(node.bases.map(&:code)).to eq(%w[A T])
     end
+
+    it "parses modified bases inside the sugar parentheses" do
+      node = described_class.parse("RNA1{R(A)P.R(U(m))P.R(C(m6A))P}$$$$V2.0").nodes.first
+      expect(node.bases.map(&:code)).to eq(%w[A U C])
+      expect(node.bases.map(&:modification)).to eq([nil, "m", "m6A"])
+    end
+
+    it "parses bare modified base letters" do
+      node = described_class.parse("DNA1{A.C(m5C)}$$$$V2.0").nodes.first
+      expect(node.bases.map(&:code)).to eq(%w[A C])
+      expect(node.bases.map(&:modification)).to eq([nil, "m5C"])
+    end
+
+    it "parses nucleic-acid terminal caps" do
+      node = described_class.parse("DNA1{[N=OH].d(A)P.d(T)P.[C=OH]}$$$$V2.0").nodes.first
+      expect(node.n_cap).to eq("OH")
+      expect(node.c_cap).to eq("OH")
+      expect(node.bases.map(&:code)).to eq(%w[A T])
+    end
   end
 
   describe "write" do
@@ -81,6 +129,11 @@ RSpec.describe AsciiChem::Helm do
     it "emits canonical HELM for a bare peptide node" do
       node = AsciiChem.parse("peptide{Ala-Gly}").nodes.first
       expect(described_class.write(node)).to eq("PEPTIDE1{A.G}$$$$V2.0")
+    end
+
+    it "emits Sec and Pyl as one-letter HELM monomers" do
+      formula = AsciiChem.parse("peptide{Sec-Pyl}")
+      expect(described_class.write(formula)).to eq("PEPTIDE1{U.O}$$$$V2.0")
     end
 
     it "emits canonical DNA HELM with d(B)P monomers" do
@@ -96,53 +149,63 @@ RSpec.describe AsciiChem::Helm do
     it "round-trips writes back through parse" do
       [
         "PEPTIDE1{H.S.Q}$$$$V2.0",
-        "DNA1{d(A)P.d(G)P.d(C)P.d(T)P}$$$$V2.0",
-        "RNA1{R(A)P.R(U)P.R(G)P}$$$$V2.0"
+        "PEPTIDE1{[N=Ac].[dA].G.[Ser-NH2].[C=OH]}$$$$V2.0",
+        "DNA1{[N=OH].d(A)P.d(G)P.d(C(m5C))P.[C=OH]}$$$$V2.0",
+        "RNA1{R(A)P.R(U(m))P.R(G)P}$$$$V2.0"
       ].each do |helm|
         expect(described_class.write(described_class.parse(helm))).to eq(helm)
       end
     end
 
-    it "rejects a reversed peptide direction" do
+    it "emits a reversed peptide direction in chemical N->C order" do
       formula = AsciiChem.parse("peptide(direction=C->N){Ala-Gly}")
-      expect { described_class.write(formula) }
-        .to raise_error(AsciiChem::FormatError, /cannot express peptide direction "C->N" \(only N->C\)/)
+      helm = described_class.write(formula)
+      expect(helm).to eq("PEPTIDE1{G.A}$$$$V2.0")
+      back = described_class.parse(helm).nodes.first
+      expect(back.direction).to eq("N->C")
+      expect(back.residues.map(&:code)).to eq(%w[Gly Ala])
     end
 
-    it "rejects peptide terminal caps" do
+    it "emits peptide terminal caps as [N=...] and [C=...] tokens" do
       formula = AsciiChem.parse("peptide(direction=N->C,N=Ac){Ala}")
-      expect { described_class.write(formula) }
-        .to raise_error(AsciiChem::FormatError, /cannot express peptide terminal caps/)
+      expect(described_class.write(formula)).to eq("PEPTIDE1{[N=Ac].A}$$$$V2.0")
+
+      formula = AsciiChem.parse("peptide(direction=N->C,N=H,C=OH){Ala}")
+      expect(described_class.write(formula)).to eq("PEPTIDE1{[N=H].A.[C=OH]}$$$$V2.0")
     end
 
-    it "rejects peptide modifications" do
-      formula = AsciiChem.parse("peptide(direction=N->C){D-Ala}")
-      expect { described_class.write(formula) }
-        .to raise_error(AsciiChem::FormatError, /cannot express peptide modification "D"/)
+    it "emits peptide modifications in their bracketed forms" do
+      expect(described_class.write(AsciiChem.parse("peptide(direction=N->C){D-Ala}")))
+        .to eq("PEPTIDE1{[dA]}$$$$V2.0")
+      expect(described_class.write(
+               AsciiChem.parse("peptide(direction=N->C){Ac-Ala-Gly-Ala-NH2}")
+             )).to eq("PEPTIDE1{[Ac-Ala].G.[Ala-NH2]}$$$$V2.0")
     end
 
-    it "rejects a residue without a one-letter code" do
-      formula = AsciiChem.parse("peptide(direction=N->C){Sec}")
-      expect { described_class.write(formula) }
-        .to raise_error(AsciiChem::FormatError, /no one-letter code for peptide residue "Sec"/)
-    end
-
-    it "rejects a reversed nucleic-acid direction" do
+    it "emits a reversed nucleic-acid direction in chemical 5'->3' order" do
       formula = AsciiChem.parse("nucleic[DNA](direction=3->5){A-G-C-T}")
-      expect { described_class.write(formula) }
-        .to raise_error(AsciiChem::FormatError, /cannot express nucleic-acid direction "3->5" \(only 5->3\)/)
+      helm = described_class.write(formula)
+      expect(helm).to eq("DNA1{d(T)P.d(C)P.d(G)P.d(A)P}$$$$V2.0")
+      back = described_class.parse(helm).nodes.first
+      expect(back.direction).to eq("5->3")
+      expect(back.bases.map(&:code)).to eq(%w[T C G A])
     end
 
-    it "rejects nucleic-acid terminal caps" do
+    it "emits nucleic-acid terminal caps as [N=...] and [C=...] tokens" do
       formula = AsciiChem.parse("nucleic[DNA](direction=5->3,N=OH){A-G}")
-      expect { described_class.write(formula) }
-        .to raise_error(AsciiChem::FormatError, /cannot express nucleic-acid terminal caps/)
+      expect(described_class.write(formula)).to eq("DNA1{[N=OH].d(A)P.d(G)P}$$$$V2.0")
     end
 
-    it "rejects nucleic-acid modifications" do
+    it "emits nucleic-acid modifications inside the sugar parentheses" do
       formula = AsciiChem.parse("nucleic[RNA](direction=5->3){A-U(m)}")
-      expect { described_class.write(formula) }
-        .to raise_error(AsciiChem::FormatError, /cannot express nucleic-acid modification "m"/)
+      expect(described_class.write(formula)).to eq("RNA1{R(A)P.R(U(m))P}$$$$V2.0")
+    end
+
+    it "round-trips a peptide with caps and modifications through write and parse" do
+      source = "peptide(direction=N->C,N=Boc,C=NH2){Ac-Ala-Gly-Ser-OH}"
+      helm = described_class.write(AsciiChem.parse(source))
+      expect(helm).to eq("PEPTIDE1{[N=Boc].[Ac-Ala].G.[Ser-OH].[C=NH2]}$$$$V2.0")
+      expect(described_class.parse(helm).to_text).to eq(source)
     end
 
     it "rejects a base outside the kind's alphabet" do
@@ -210,8 +273,25 @@ RSpec.describe AsciiChem::Helm do
     end
 
     it "rejects unsupported monomer brackets" do
-      expect { described_class.parse("PEPTIDE1{[Ac].A}$$$$V2.0") }
-        .to raise_error(AsciiChem::ParseError, /offset 9.*unsupported HELM peptide monomer "\[Ac\]"/)
+      expect { described_class.parse("PEPTIDE1{[Xyz].A}$$$$V2.0") }
+        .to raise_error(AsciiChem::ParseError, /offset 9.*unsupported HELM peptide monomer "\[Xyz\]"/)
+    end
+
+    it "rejects an unsupported bracketed modification" do
+      expect { described_class.parse("PEPTIDE1{[Ac-Xyz]}$$$$V2.0") }
+        .to raise_error(AsciiChem::ParseError, /offset 9.*unsupported HELM peptide monomer/)
+    end
+
+    it "rejects a terminal cap in the wrong position" do
+      expect { described_class.parse("PEPTIDE1{A.[N=Ac].G}$$$$V2.0") }
+        .to raise_error(AsciiChem::ParseError, /offset 11.*must be the first monomer/)
+      expect { described_class.parse("PEPTIDE1{[C=OH].A}$$$$V2.0") }
+        .to raise_error(AsciiChem::ParseError, /offset 9.*must be the last monomer/)
+    end
+
+    it "rejects a cap-only polymer section" do
+      expect { described_class.parse("PEPTIDE1{[N=Ac]}$$$$V2.0") }
+        .to raise_error(AsciiChem::ParseError, /offset 9.*contains no residues/)
     end
 
     it "rejects a wrong sugar prefix in a nucleic polymer" do
@@ -308,9 +388,14 @@ RSpec.describe AsciiChem::Helm do
 
     it "exits 2 on unsupported HELM egress with -t helm" do
       capture_stderr do
-        expect { AsciiChem::Cli.start(["convert", "-i", "peptide(direction=C->N){Ala}", "-t", "helm"]) }
+        expect { AsciiChem::Cli.start(["convert", "-i", "H_2O", "-t", "helm"]) }
           .to raise_error(SystemExit) { |e| expect(e.status).to eq(2) }
       end
+    end
+
+    it "emits reversed peptide HELM with -t helm" do
+      out = run("convert", "-i", "peptide(direction=C->N){Ala-Gly}", "-t", "helm")
+      expect(out.strip).to eq("PEPTIDE1{G.A}$$$$V2.0")
     end
 
     it "round-trips HELM through the CLI" do

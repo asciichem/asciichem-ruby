@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "digest"
+
 module AsciiChem
   # Local identity derivation (TODO.v2 10; TODO.impl 48).
   #
@@ -52,15 +54,22 @@ module AsciiChem
         nil
       end
 
-      # Derives the identity of one molecule. Falls back to the
-      # configured engine when none is passed; raises
-      # EngineMissingError when neither exists.
-      def identity_for(molecule, engine: nil)
-        reject_not_inchi_able!(molecule)
+      # Derives the identity of one structure. Molecules derive
+      # InChI/InChIKey through the configured engine (falling back to the
+      # engine passed in; raises EngineMissingError when neither
+      # exists). Biologic nodes return a sequence-level identity: the
+      # SHA-256 of the canonical text (`sequence_sha256`) plus `helm`
+      # for peptides and nucleic acids. With `expand: true`, the node
+      # is first expanded to a discrete molecule (BiologicExpansion)
+      # and its InChI/InChIKey are added to the identity.
+      def identity_for(node, engine: nil, expand: false)
+        kind = not_inchi_able_kind(node)
+        return biologic_identity(node, engine: engine, expand: expand) if kind
+
         selected = engine || self.engine
         raise EngineMissingError, "no InChI engine configured — #{INSTALL_GUIDE}" if selected.nil?
 
-        selected.identity(molecule)
+        selected.identity(node)
       end
 
       # The identity of a WRITTEN molfile through the engine's molfile
@@ -71,6 +80,23 @@ module AsciiChem
         raise EngineMissingError, "no InChI engine configured — #{INSTALL_GUIDE}" if selected.nil?
 
         selected.identity_of_molfile(molfile)
+      end
+
+      private
+
+      def biologic_identity(node, engine:, expand:)
+        canonical = AsciiChem::Formatter.render(:text, node)
+        digest = Digest::SHA256.hexdigest(canonical)
+        helm = if node.is_a?(AsciiChem::Model::Peptide) ||
+                  node.is_a?(AsciiChem::Model::NucleicAcid)
+                 AsciiChem::Helm.write(node)
+               end
+        return Identity.new(sequence_sha256: digest, helm: helm) unless expand
+
+        molecule = AsciiChem::BiologicExpansion.expand(node)
+        derived = identity_for(molecule, engine: engine)
+        Identity.new(inchi: derived.inchi, inchikey: derived.inchikey,
+                     sequence_sha256: digest, helm: helm)
       end
     end
   end

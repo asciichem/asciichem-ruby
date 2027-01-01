@@ -126,9 +126,12 @@ identity.inchi     # "InChI=1S/C9H8O4/..."
 identity.inchikey  # "BSYNRYMUTXBXSQ-UHFFFAOYSA-N"
 ----
 
-Polymers, peptides, and nucleic acids have no InChI form; `identity`
-rejects them by name (`not InChI-able: polymer`, `peptide`,
-`nucleic-acid`) rather than forging an InChI.
+Polymers, peptides, and nucleic acids carry a sequence-level identity
+instead of an InChI: `identity_for` returns `sequence_sha256` (the
+SHA-256 of the canonical text) and, for peptides and nucleic acids,
+`helm`. Pass `expand: true` (CLI `--expand`) to expand a fixed-size
+polymer, peptide, or nucleic-acid node to a discrete structure (atom
+cap 256) and derive InChI/InChIKey through the engine.
 
 === Resolution: identifiers to substance records
 
@@ -564,11 +567,15 @@ AsciiChem::Helm.write(AsciiChem.parse("nucleic[DNA](direction=5->3){A-G-C-T}"))
   and valence checks skip repeat-unit boundaries.
 - **Peptide** (`Model::Peptide`) — `peptide[Name](direction=N->C,N=<cap>,C=<cap>){residues}`
   with `direction` `N->C` (default) or `C->N`. Residues are the 20
-  standard three-letter IUPAC codes plus `Sec` and `Pyl`, separated
-  by `-`; modifications are prefix (`D-`, `L-`, `Ac-`, `Boc-`,
-  `Fmoc-`) or suffix (`-NH2`, `-OH`) and ride `modification`. The
-  model keeps the authored residue order; renderers typeset N→C
-  order (a `C->N` spelling reverses it) with terminal caps.
+  standard three-letter IUPAC codes plus `Sec` and `Pyl`, or their
+  one-letter codes (`A`–`V`, `U` for Sec, `O` for Pyl), separated by
+  `-`; modifications are prefix (`D-`, `L-`, `Ac-`, `Boc-`,
+  `Fmoc-`) or suffix (`-NH2`, `-OH`) and ride `modification`. `D` and
+  `L` before a three-letter residue are prefix modifiers; before a
+  one-letter token they are the Asp/Leu residue codes. One-letter
+  input canonicalises to three-letter text. The model keeps the
+  authored residue order; renderers typeset N→C order (a `C->N`
+  spelling reverses it) with terminal caps.
 - **Nucleic acid** (`Model::NucleicAcid`) —
   `nucleic[Name](direction=5->3,N=<cap>,C=<cap>){bases}` with
   `direction` `5->3` (default) or `3->5`. DNA accepts `A C G T`,
@@ -597,18 +604,26 @@ AsciiChem::Helm.write(AsciiChem.parse("nucleic[DNA](direction=5->3){A-G-C-T}"))
   errors); `BiologicSequenceCheck` (`:biologic_sequence`) reports
   unknown residue codes and bases outside a node's alphabet for
   directly constructed models.
-- **Identity posture** — `identity` / InChI derivation rejects these
-  nodes by name (`not InChI-able: polymer|peptide|nucleic-acid`).
-  InChI has no layer for an unspecified degree of polymerization or
-  block copolymers; peptide/nucleic sequence digests are deferred
-  rather than forged.
+- **Identity posture** — `identity_for` returns a sequence-level
+  identity (`sequence_sha256` over the canonical text, plus `helm`
+  for peptides and nucleic acids) instead of an InChI.
+  `expand: true` (CLI `--expand`) expands a fixed-`n` single-block
+  polymer (structural repeat units; formula-compressed groups such as
+  `C_6H_5` are rejected), a peptide, or an unmodified nucleic-acid
+  sequence to a discrete molecule within the 256-atom cap and derives
+  InChI/InChIKey through the engine. `BiologicExpansion` owns the
+  expansion; `not InChI-able: <kind>` remains the engine-level
+  rejection for a biologic node passed directly to an InChI engine.
 - **HELM edge** — `Helm.parse` / `Helm.write` (CLI `--from helm`,
-  `-t helm`) support a strict minimal subset: one `PEPTIDE1{...}`
-  (three-letter or one-letter natural residues, `[dX]` D-residues),
-  `DNA1{d(A)P...}`, or `RNA1{R(A)P...}` section followed by
-  `$$$$V2.0`. Reversed direction, terminal caps, modifications,
-  other chemistries and malformed HELM raise positioned errors
-  (`ParseError` on ingest, `FormatError` on egress).
+  `-t helm`) support one `PEPTIDE1{...}`, `DNA1{...}`, or `RNA1{...}`
+  section followed by `$$$$V2.0`: three-letter or one-letter natural
+  residues, `[dX]` D-residues and bracketed residue modifications
+  (`[Ac-Ala]`, `[Ser-NH2]`), base modifications inside the sugar
+  parentheses (`R(U(m))P`), and terminal caps `[N=...]` / `[C=...]`
+  (aliases `[ac]`/`[Ac]` and `[am]`/`[NH2]` on ingest). Reversed
+  directions are emitted in chemical order (N→C / 5'→3'); other
+  chemistries and malformed HELM raise positioned errors (`ParseError`
+  on ingest, `FormatError` on egress).
 
 == Threads and Ractors
 

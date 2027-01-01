@@ -23,6 +23,16 @@ module AsciiChem
       RESIDUE_CODES = %w[
         Ala Arg Asn Asp Cys Gln Glu Gly His Ile Leu Lys Met Phe Pro Ser Thr Trp Tyr Val Sec Pyl
       ].freeze
+      # One-letter residue shorthand accepted by the parser (mapped to
+      # the three-letter canonical code): the 20 standard amino acids
+      # plus selenocysteine (U) and pyrrolysine (O).
+      ONE_LETTER_CODES = Global.freeze({
+        "A" => "Ala", "R" => "Arg", "N" => "Asn", "D" => "Asp", "C" => "Cys",
+        "Q" => "Gln", "E" => "Glu", "G" => "Gly", "H" => "His", "I" => "Ile",
+        "L" => "Leu", "K" => "Lys", "M" => "Met", "F" => "Phe", "P" => "Pro",
+        "S" => "Ser", "T" => "Thr", "W" => "Trp", "Y" => "Tyr", "V" => "Val",
+        "U" => "Sec", "O" => "Pyl"
+      })
       # Modifiers written after the residue (`Ala-NH2`); every other
       # modifier is a prefix (`D-Ala`, `Ac-Ala`, `Boc-Ala`, `Fmoc-Ala`).
       SUFFIX_MODIFIERS = %w[NH2 OH].freeze

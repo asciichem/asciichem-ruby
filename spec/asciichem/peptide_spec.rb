@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "digest"
 require "yeptris/json"
 require "moxml"
 require "yaml"
@@ -74,6 +75,48 @@ RSpec.describe "peptides (grammar v0.14.0)" do
       node = peptide("peptide(direction=N->C){ His - Ser - Gln }")
       expect(node.residues.map(&:code)).to eq(%w[His Ser Gln])
     end
+
+    it "accepts one-letter residue codes and maps them to three-letter codes" do
+      node = peptide("peptide(direction=N->C){H-S-Q-G}")
+      expect(node.residues.map(&:code)).to eq(%w[His Ser Gln Gly])
+      expect(node.residues.map(&:modification)).to eq([nil, nil, nil, nil])
+    end
+
+    it "maps all 22 one-letter codes including Sec (U) and Pyl (O)" do
+      source = "peptide{A-R-N-D-C-Q-E-G-H-I-L-K-M-F-P-S-T-W-Y-V-U-O}"
+      expected = %w[
+        Ala Arg Asn Asp Cys Gln Glu Gly His Ile Leu Lys Met Phe Pro Ser Thr Trp Tyr Val Sec Pyl
+      ]
+      node = peptide(source)
+      expect(node.residues.map(&:code)).to eq(expected)
+    end
+
+    it "supports prefix and suffix modifiers on one-letter residues" do
+      node = peptide("peptide(direction=N->C){D-Ala-Ac-G-S-NH2-A-U}")
+      expect(node.residues.map(&:code)).to eq(%w[Ala Gly Ser Ala Sec])
+      expect(node.residues.map(&:modification)).to eq(["D", "Ac", "NH2", nil, nil])
+    end
+
+    it "resolves D/L as residues before one-letter tokens and modifiers before three-letter tokens" do
+      # D-Ala is the D modification (three-letter residue follows).
+      node = peptide("peptide(direction=N->C){D-Ala-G}")
+      expect(node.residues.map { |r| [r.code, r.modification] })
+        .to eq([%w[Ala D], ["Gly", nil]])
+
+      # D-A-G is Asp-Ala-Gly (one-letter tokens follow).
+      node = peptide("peptide(direction=N->C){D-A-G}")
+      expect(node.residues.map(&:code)).to eq(%w[Asp Ala Gly])
+
+      node = peptide("peptide(direction=N->C){A-D}")
+      expect(node.residues.map(&:code)).to eq(%w[Ala Asp])
+
+      node = peptide("peptide(direction=N->C){L}")
+      expect(node.residues.map(&:code)).to eq(%w[Leu])
+    end
+
+    it "canonicalises one-letter residue input to three-letter text" do
+      expect(parse("peptide{A-G}").to_text).to eq("peptide(direction=N->C){Ala-Gly}")
+    end
   end
 
   describe "validation" do
@@ -120,8 +163,8 @@ RSpec.describe "peptides (grammar v0.14.0)" do
     end
 
     it "rejects a prefix modifier with no residue" do
-      expect { parse("peptide(direction=N->C){Ala-D}") }
-        .to raise_error(AsciiChem::ParseError, /modifier "D" has no residue/)
+      expect { parse("peptide(direction=N->C){Ala-Ac}") }
+        .to raise_error(AsciiChem::ParseError, /modifier "Ac" has no residue/)
     end
 
     it "rejects stacking two prefix modifiers on one residue" do
@@ -304,10 +347,25 @@ RSpec.describe "peptides (grammar v0.14.0)" do
   end
 
   describe "identity posture" do
-    it "rejects InChI derivation for a peptide by name" do
+    let(:stub_bin) { File.expand_path('../fixtures/inchi/stub-inchi-1', __dir__) }
+
+    it "returns a sequence-level identity with the canonical HELM" do
       node = peptide("peptide(direction=N->C){Ala-Gly}")
-      expect { AsciiChem::Inchi.identity_for(node) }
-        .to raise_error(AsciiChem::Error, /not InChI-able: peptide/)
+      identity = AsciiChem::Inchi.identity_for(node)
+      expect(identity.sequence_sha256)
+        .to eq(Digest::SHA256.hexdigest("peptide(direction=N->C){Ala-Gly}"))
+      expect(identity.helm).to eq("PEPTIDE1{A.G}$$$$V2.0")
+      expect(identity.inchi).to be_nil
+    end
+
+    it "expands to a structure and derives InChI with expand: true" do
+      node = peptide("peptide(direction=N->C){Ala-Gly}")
+      engine = AsciiChem::Inchi::BinaryEngine.new(bin: stub_bin)
+      identity = AsciiChem::Inchi.identity_for(node, engine: engine, expand: true)
+      expect(identity.inchi)
+        .to eq("InChI=1S/C5H10N2O3/c1-3(6)5(10)7-2-4(8)9/h3H,2,6H2,1H3,(H,7,10)(H,8,9)/t3-/m0/s1")
+      expect(identity.inchikey).to eq("CXISPYVYMQWFLE-VKHMYHEASA-N")
+      expect(identity.helm).to eq("PEPTIDE1{A.G}$$$$V2.0")
     end
   end
 end

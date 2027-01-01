@@ -916,16 +916,20 @@ module AsciiChem
                   "peptide body is required: give a residue sequence"
           end
 
-          residues = []
-          pending_prefix = nil
-          str.split("-", -1).each_with_index do |raw, index|
+          tokens = str.split("-", -1).each_with_index.map do |raw, index|
             token = raw.strip
             if token.empty?
               raise AsciiChem::ParseError,
                     "peptide sequence has an empty residue token (position #{index + 1})"
             end
 
-            pending_prefix = consume_token(token, residues, pending_prefix)
+            token
+          end
+
+          residues = []
+          pending_prefix = nil
+          tokens.each_with_index do |token, index|
+            pending_prefix = consume_token(token, tokens[index + 1], residues, pending_prefix)
           end
           if pending_prefix
             raise AsciiChem::ParseError,
@@ -936,27 +940,68 @@ module AsciiChem
           residues
         end
 
-        def consume_token(token, residues, pending_prefix)
-          if Model::Peptide::RESIDUE_CODES.include?(token)
-            residues << Model::PeptideResidue.new(code: token, modification: pending_prefix)
-            nil
-          elsif Model::Peptide::PREFIX_MODIFIERS.include?(token)
-            if pending_prefix
+        # A one-letter residue token maps to its canonical three-letter
+        # code. `D` and `L` double as prefix modifiers, so they are
+        # resolved in {#consume_token} before reaching this lookup.
+        def residue_code(token)
+          return token if Model::Peptide::RESIDUE_CODES.include?(token)
+
+          Model::Peptide::ONE_LETTER_CODES[token]
+        end
+
+        def residue_token?(token)
+          !token.nil? && !residue_code(token).nil?
+        end
+
+        def consume_token(token, next_token, residues, pending_prefix)
+          if pending_prefix
+            if (code = residue_code(token))
+              residues << Model::PeptideResidue.new(code: code, modification: pending_prefix)
+              nil
+            elsif Model::Peptide::PREFIX_MODIFIERS.include?(token)
               raise AsciiChem::ParseError,
                     "peptide residue modifier #{pending_prefix.inspect} " \
                     "has no residue before #{token.inspect}"
+            elsif Model::Peptide::SUFFIX_MODIFIERS.include?(token)
+              attach_suffix(residues, token)
+              pending_prefix
+            else
+              raise_unknown_residue(token)
             end
-
+          elsif prefix_modifier_token?(token, next_token)
             token
+          elsif (code = residue_code(token))
+            residues << Model::PeptideResidue.new(code: code, modification: nil)
+            nil
           elsif Model::Peptide::SUFFIX_MODIFIERS.include?(token)
             attach_suffix(residues, token)
-            pending_prefix
+            nil
           else
-            raise AsciiChem::ParseError,
-                  "unknown peptide residue #{token.inspect} " \
-                  "(expected a three-letter IUPAC code such as Ala, Gly, Ser, " \
-                  "or a modifier #{(Model::Peptide::PREFIX_MODIFIERS + Model::Peptide::SUFFIX_MODIFIERS).join(', ')})"
+            raise_unknown_residue(token)
           end
+        end
+
+        # One-letter `D` and `L` are both amino-acid codes (Asp, Leu)
+        # and prefix modifiers. A modifier reading wins only when the
+        # next token is a three-letter residue token (`D-Ala`) or
+        # another prefix modifier (`D-Ac-Ala`), preserving the existing
+        # modifier syntax; before a one-letter residue token (or at the
+        # end) the token is the one-letter residue, so one-letter
+        # sequences may use D and L freely (`D-A-G` is Asp-Ala-Gly).
+        def prefix_modifier_token?(token, next_token)
+          return false unless Model::Peptide::PREFIX_MODIFIERS.include?(token)
+          return true unless Model::Peptide::ONE_LETTER_CODES.key?(token)
+
+          Model::Peptide::RESIDUE_CODES.include?(next_token) ||
+            Model::Peptide::PREFIX_MODIFIERS.include?(next_token)
+        end
+
+        def raise_unknown_residue(token)
+          raise AsciiChem::ParseError,
+                "unknown peptide residue #{token.inspect} " \
+                "(expected a three-letter IUPAC code such as Ala, Gly, Ser, " \
+                "a one-letter code such as A, G, S, " \
+                "or a modifier #{(Model::Peptide::PREFIX_MODIFIERS + Model::Peptide::SUFFIX_MODIFIERS).join(', ')})"
         end
 
         def attach_suffix(residues, token)

@@ -29,6 +29,24 @@ case "${atoms}_${bonds}" in
       printf 'InChIKey=LFQSCWFLJHTTHZ-UHFFFAOYSA-N\n'
     } > "$output"
     ;;
+  4_3)
+    {
+      printf 'InChI=1S/C4H10/c1-3-4-2/h3-4H2,1-2H3\n'
+      printf 'InChIKey=IJDNQMDRQITEOD-UHFFFAOYSA-N\n'
+    } > "$output"
+    ;;
+  10_9)
+    {
+      printf 'InChI=1S/C5H10N2O3/c1-3(6)5(10)7-2-4(8)9/h3H,2,6H2,1H3,(H,7,10)(H,8,9)/t3-/m0/s1\n'
+      printf 'InChIKey=CXISPYVYMQWFLE-VKHMYHEASA-N\n'
+    } > "$output"
+    ;;
+  41_46)
+    {
+      printf 'InChI=1S/C20H25N10O9P/c21-16-14-17(24-5-23-16)29(6-25-14)13-2-9(10(3-31)37-13)39-40(34,35)36-4-11-8(32)1-12(38-11)30-7-26-15-18(30)27-20(22)28-19(15)33/h5-13,31-32H,1-4H2,(H,34,35)(H2,21,23,24)(H3,22,27,28,33)/t8-,9-,10+,11+,12+,13+/m0/s1\n'
+      printf 'InChIKey=HCGVHZGSMKEALA-LSUSWQKBSA-N\n'
+    } > "$output"
+    ;;
   *)
     echo "Error: stub-inchi-1 does not know this structure" >&2
     exit 1
