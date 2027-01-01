@@ -278,7 +278,7 @@ module AsciiChem
       end
 
       def nucleic_base(kind, letter, modification, token, offset)
-        if modification && modification.match?(/\s/)
+        if modification&.match?(/\s/)
           raise_parse_error(
             "HELM #{kind}1 base modification #{modification.inspect} must not contain whitespace",
             offset
