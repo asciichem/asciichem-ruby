@@ -3,6 +3,32 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.26] - 2027-01-01
+
+### Added
+
+- One-letter peptide residue shorthand: `A-G-S` parses to the
+  canonical three-letter residues (the 20 standard codes plus `U` for
+  Sec and `O` for Pyl); `D`/`L` resolve as Asp/Leu unless they precede
+  a three-letter residue or another modifier (`D-Ala` is D-Ala,
+  `D-A-G` is Asp-Ala-Gly) (#375).
+- HELM exchange edge covers residue/base modifications, N/C terminal
+  caps, and reversed directions in both directions: `[dX]`, `[Ac-Ala]`,
+  `[Ala-NH2]`, `[N=...]`/`[C=...]`, `d(C(m6A))P`, `R(U(m))P`; reversed
+  peptide/nucleic directions write in chemical order (#374).
+- Biologic identity: `sequence-sha256` over the canonical AsciiChem
+  Text form plus `helm` for peptides and nucleic acids (offline, no
+  engine); `identity --expand` expands peptide, nucleic-acid, and
+  fixed-`n` polymer nodes (atom cap 256) to a discrete molecule and
+  derives InChI/InChIKey through the configured engine (#373).
+
+### Fixed
+
+- Polymer expansion rejects annotated atoms (ring closures, isotope,
+  charge, radicals, atom maps, and other annotations) instead of
+  silently dropping them; HELM ingest rejects whitespace in base
+  modifications (#377).
+
 ## [1.2.20.25] - 2026-12-30
 
 ### Fixed
