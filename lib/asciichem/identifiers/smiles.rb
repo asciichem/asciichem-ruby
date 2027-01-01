@@ -58,7 +58,7 @@ module AsciiChem
 
           # Ring digits only exist outside brackets — bracket interiors
           # hold isotope/H-count digits, which must not pair up.
-          bare = value.gsub(/\[[^\]]*\]/, "")
+          bare = without_bracket_atoms(value)
           unpaired = bare.scan(/\d/).tally.find { |_digit, count| count.odd? }
           if unpaired
             return "SMILES #{value.inspect}: ring-bond digit #{unpaired[0]} appears an odd " \
@@ -66,6 +66,23 @@ module AsciiChem
           end
 
           nil
+        end
+
+        # Strips `[...]` bracket atoms without a regular expression, so
+        # hostile input cannot trigger pathological backtracking.
+        def without_bracket_atoms(value)
+          bare = +""
+          index = 0
+          while index < value.length
+            if value[index] == "["
+              close = value.index("]", index)
+              index = close ? close + 1 : value.length
+            else
+              bare << value[index]
+              index += 1
+            end
+          end
+          bare
         end
 
         def balanced?(value, opener, closer)
