@@ -309,6 +309,11 @@ RSpec.describe AsciiChem::Helm do
         .to raise_error(AsciiChem::ParseError, /offset 5.*mixed alphabets.*RNA accepts A, C, G, U/)
     end
 
+    it "rejects whitespace inside a base modification" do
+      expect { described_class.parse("RNA1{R(A(m 6))P}$$$$V2.0") }
+        .to raise_error(AsciiChem::ParseError, /must not contain whitespace/)
+    end
+
     it "rejects an unsupported nucleic monomer" do
       expect { described_class.parse("DNA1{x(A)}$$$$V2.0") }
         .to raise_error(AsciiChem::ParseError, /offset 5.*unsupported HELM DNA1 monomer "x\(A\)"/)
