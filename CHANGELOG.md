@@ -3,6 +3,14 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.27] - 2027-01-01
+
+### Fixed
+
+- The SMILES sanity validator strips bracket atoms with a linear
+  character scan instead of a regular expression, removing a
+  polynomial-ReDoS CodeQL warning on hostile identifier input (#379).
+
 ## [1.2.20.26] - 2027-01-01
 
 ### Added
