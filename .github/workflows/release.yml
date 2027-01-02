@@ -35,7 +35,7 @@ jobs:
           echo "Releasing $actual"
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           bundler-cache: true
       # `rake release` attempts `git push origin main` after publishing
       # unless the version tag already exists locally — bundler then
