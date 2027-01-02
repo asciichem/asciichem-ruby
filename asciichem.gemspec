@@ -35,9 +35,9 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "chemicalml", "~> 0.4.6"
   spec.add_dependency "elkrb", "~> 2.0.5"
-  spec.add_dependency "lutaml", "~> 0.12.63"
+  spec.add_dependency "lutaml", "~> 0.12"
   spec.add_dependency "mml", "~> 2.4.24"
-  spec.add_dependency "moxml", "~> 0.6.88"
+  spec.add_dependency "moxml", "~> 0.7"
   spec.add_dependency "parsanol", "~> 1.8.33.1"
   spec.add_dependency "relaton", "~> 3.1.70"
   spec.add_dependency "plurimath", "~> 0.12.41"
