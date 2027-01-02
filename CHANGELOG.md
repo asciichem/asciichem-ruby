@@ -3,6 +3,19 @@
 All notable changes to AsciiChem are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.20.28] - 2027-01-02
+
+### Added
+
+- Benchmark harness v2 (benchmark contract v1): the vendored
+  `benchmarks/workload.json` shared workload from the asciichem-tests
+  contract, a canonical Text correctness gate checked per input before
+  timing, and the `asciichem-benchmark/v1` JSON result (per-input
+  samples, median/min/max/stdev, suite aggregate, environment
+  metadata) written via `BENCH_JSON`; the benchmark workflow verifies
+  the vendored workload against the pinned contract and uploads the
+  JSON artifact.
+
 ## [1.2.20.27] - 2027-01-01
 
 ### Fixed
